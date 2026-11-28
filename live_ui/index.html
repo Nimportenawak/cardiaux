@@ -19,11 +19,18 @@
   <section class="card ecg-card">
     <div class="ecg-head">
       <div class="ecg-bpm">
-        <span class="lbl">Heart rate from AirPods, this beat</span>
+        <span class="lbl">This beat</span>
         <div><span class="big" id="apBpm">--</span><span class="unit">bpm</span><span id="heart" class="heart" aria-hidden="true">&#9829;</span></div>
-        <span class="unit" id="apAvg"></span>
+        <span class="unit">60 &divide; time since the previous beat</span>
+      </div>
+      <div class="ecg-bpm avg">
+        <span class="lbl">Average, last 10 s</span>
+        <div><span class="big" id="apAvgBpm">--</span><span class="unit">bpm</span></div>
+        <span class="unit" id="apDelta">Compare with the Garmin</span>
+      </div>
+      <div class="ecg-status">
         <span class="unit" id="apStatus">Waiting for AirPods</span>
-        <span class="unit" id="apDelta"></span>
+        <span class="unit" id="apAvg"></span>
       </div>
       <div class="beats">
         <span class="lbl">Each heartbeat <small>interval / head acceleration</small></span>

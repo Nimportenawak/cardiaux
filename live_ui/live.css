@@ -68,3 +68,7 @@ button:disabled{opacity:.5;cursor:default}
 @media (max-width:900px){.grid{grid-template-columns:1fr;grid-template-areas:"ecg" "head" "chart" "stats" "hr";grid-template-rows:auto}}
 .ecg-card.paused #ecg{opacity:.35;transition:opacity .4s}
 .ecg-card.paused .ecg-bpm .big{color:var(--dim)}
+.ecg-bpm.avg .big{color:var(--acc)}
+.ecg-status{display:flex;flex-direction:column;justify-content:center;gap:.3em;min-width:12em;font-size:clamp(14px,1.2vw,22px)}
+.ecg-status .unit{font-size:inherit}
+.ecg-card.paused .ecg-bpm.avg .big{color:var(--acc)}

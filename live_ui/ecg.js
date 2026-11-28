@@ -64,7 +64,11 @@
     if (card) card.classList.toggle('paused', !fresh);
     $('apStatus').textContent = status;
     $('apAvg').textContent = note;
-    $('apDelta').textContent = garmin !== null ? 'Reference: Garmin ' + garmin + ' bpm' : '';
+    var avg = hr && typeof hr.bpm === 'number' ? hr.bpm : null;
+    $('apAvgBpm').textContent = avg === null ? '--' : String(avg);
+    $('apDelta').textContent = garmin === null ? 'Compare with the Garmin'
+      : (avg === null ? 'Garmin ' + garmin + ' bpm'
+         : 'Garmin ' + garmin + ' bpm (' + (avg - garmin > 0 ? '+' : '') + (avg - garmin) + ')');
     var list = $('beatList');
     while (list.firstChild) list.removeChild(list.firstChild);
     beats.slice(-8).reverse().forEach(function (b, i) {
