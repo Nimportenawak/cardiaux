@@ -171,3 +171,21 @@ def test_limits():
     assert client.post("/agent/chat", json={"messages": [{"role": "user", "content": "x"}] * 21}).status_code == 422
     assert chat("x" * 2001).status_code == 422
     assert client.post("/agent/chat", json={"messages": []}).status_code == 422
+
+
+def test_intent_cards_are_prepared_from_data(monkeypatch):
+    from datetime import datetime
+    from backend import intents
+    days = [{"date": f"d{i}", "resting_hr": 61, "sleep_h": 7.4, "steps": 8800} for i in range(27)] + \
+           [{"date": "x", "resting_hr": 71, "sleep_h": 6.6, "steps": 6900},
+            {"date": "y", "resting_hr": 74, "sleep_h": 6.4, "steps": 6100},
+            {"date": "z", "resting_hr": 70, "sleep_h": 6.5, "steps": 6400}]
+    assert intents.detect("How can I keep my heart calm for the rest of the day?") == "plan_day"
+    assert intents.detect("Can you give me a wind-down plan for tonight?") == "wind_down"
+    assert intents.detect("Why is my resting heart rate above my usual range?") == "why_up"
+    assert intents.detect("What did you notice but choose not to raise?") == "quiet"
+    plan = intents.card_for("plan_day", {}, days, datetime(2026, 11, 28, 14, 5))
+    assert plan["type"] == "advice" and plan["items"][0].startswith("14:15")
+    assert any("22:30" in x and "6.5 h" in x for x in plan["items"])
+    why = intents.card_for("why_up", {}, days, datetime(2026, 11, 28, 14, 5))
+    assert "Shorter sleep" in why["items"][0] and "Less movement" in why["items"][1]

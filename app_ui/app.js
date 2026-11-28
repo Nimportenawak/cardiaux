@@ -21,7 +21,16 @@
     if (fn) b.addEventListener("click", fn);
     return b;
   }
-  function scrollDown() { var s = $("scroll"); s.scrollTop = s.scrollHeight; }
+  function scrollDown() { var s = $("scroll"); s.scrollTo({ top: s.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" }); }
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // After a reply: glide so the question sits at the top and the answer reads top-down,
+  // instead of jumping to the bottom of a long answer.
+  function revealAnswer() {
+    var s = $("scroll"), q = lastUser;
+    if (!q) { scrollDown(); return; }
+    var top = q.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - 12;
+    s.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
+  }
   function nowTime() {
     return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
@@ -159,6 +168,8 @@
         var src = /garmin/i.test(detail + " " + label) ? "Garmin" : /airpods/i.test(detail + " " + label) ? "AirPods" : null;
         return { name: src ? "via " + src : "via live heart rate", icon: "airpods" };
       }
+      if (/plan|wind-down/i.test(t)) return { name: "via your plan", icon: "history" };
+      if (/everyday factors|held back/i.test(t)) return { name: /held back/i.test(t) ? "via what I held back" : "via your patterns", icon: "history" };
       if (/history|30 days|30-day|baseline|read your/i.test(t)) return { name: "via your 30-day history", icon: "history" };
       return null;
     }
@@ -378,10 +389,25 @@
   }
 
   function adviceCard(c) {
-    var card = el("div", "card advice");
+    var items = Array.isArray(c.items) ? c.items.map(String) : [];
+    var timed = items.length && items.every(function (x) { return x.indexOf(" · ") > 0; });
+    var card = el("div", "card advice" + (timed ? " plan" : ""));
     card.appendChild(el("h3", null, c.title));
-    card.appendChild(listOf(c.items));
-    card.appendChild(footLine("everyday advice"));
+    if (timed) {
+      var ol = el("ol", "timeline");
+      items.forEach(function (x) {
+        var i = x.indexOf(" · ");
+        var li = el("li", null);
+        li.appendChild(el("span", "tl-time", x.slice(0, i)));
+        li.appendChild(el("span", "tl-text", x.slice(i + 3)));
+        ol.appendChild(li);
+      });
+      card.appendChild(ol);
+      card.appendChild(footLine("built from your last 7 days"));
+    } else {
+      card.appendChild(listOf(items));
+      card.appendChild(footLine("everyday advice"));
+    }
     return card;
   }
 
@@ -480,6 +506,13 @@
 
   function renderReply(r) {
     var h = host();
+    var before = h.children.length;
+    setTimeout(function () {
+      Array.prototype.slice.call(h.children, before).forEach(function (n, i) {
+        n.classList.add("rise");
+        n.style.animationDelay = (i * 90) + "ms";
+      });
+    }, 0);
     if (r.steps && r.steps.length) h.appendChild(toolsRow(r.steps));
     var reply = typeof r.reply === "string" ? r.reply : "";
     if (reply) {
@@ -489,7 +522,11 @@
     var series = findSeries(r);
     if (series) h.appendChild(sparkCard(series));
     var nodes = [];
-    (r.cards || []).forEach(function (c) { var n = renderCard(c); if (n) nodes.push(n); });
+    (r.cards || []).forEach(function (c) {
+      var n = renderCard(c);
+      if (!n) return;
+      if (n.classList.contains("plan")) { var solo = cardsRow([n]); h.appendChild(solo); } else nodes.push(n);
+    });
     var row = cardsRow(nodes);
     if (row) h.appendChild(row);
   }
@@ -505,7 +542,7 @@
           setBusy(false);
           renderReply(r || {});
           setChip("done");
-          scrollDown();
+          revealAnswer();
         }).catch(function () {
           setBusy(false);
           setChip("failed");
@@ -517,6 +554,7 @@
   function say(text) {
     text = String(text || "").trim().slice(0, 2000);
     if (!text || busy) return;
+    if (/^i'd like to do the 60-second check-up\.?$/i.test(text)) { startCheckup(); return; }
     history.push({ role: "user", content: text });
     addUser(text);
     sendToAgent(null);

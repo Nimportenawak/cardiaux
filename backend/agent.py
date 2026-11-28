@@ -333,10 +333,12 @@ def _escalate(a: dict, checkup: dict | None) -> tuple[dict, bool]:
 
 
 def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=None) -> dict:
+    from backend import intents as _intents
     a0 = _assess()
     a, escalated = _escalate(a0, checkup)
     user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     remember_preferences(user_text)
+    intent = None if checkup else _intents.detect(user_text)
     steps: list[dict] = []
     rng = a0.get("usual_range") or ["?", "?"]
     steps.append({"label": "Read your last 30 days",
@@ -365,6 +367,10 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
             system = SYSTEM_PROMPT.format(
                 assess=json.dumps(a)[:3000], live=json.dumps(_live()), checkup=json.dumps(checkup),
             )
+            if intent in _intents.INSTRUCTIONS:
+                system += ("\n\nThis turn: " + _intents.INSTRUCTIONS[intent]
+                           + "\nLast 7 days (resting_hr, sleep_h, steps): "
+                           + json.dumps([{k: d.get(k) for k in ("date", "resting_hr", "sleep_h", "steps")} for d in _history_days()]))
             convo = [{"role": m["role"], "content": m["content"]} for m in messages]
             rounds = 0
             while True:
@@ -412,6 +418,15 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
         cards = tcards
         source = "template"
         steps.append({"label": "Wrote the reply from a template", "detail": "AI model not used"})
+    if intent and not flag:
+        card = _intents.card_for(intent, a, _history_days())
+        if intent == "quiet":
+            card = quiet_card(a)
+        if card and not any(c.get("title") == card.get("title") for c in cards):
+            cards.insert(0, card)
+            steps.append({"label": "Prepared a plan from your data" if intent in ("plan_day", "wind_down")
+                          else "Looked for everyday factors in your data" if intent == "why_up"
+                          else "Listed what I held back", "detail": card.get("title", "")})
     if escalated and not flag and not any(c["type"] == "appointment" for c in cards):
         cards.append(appointment_card("Resting heart rate above your usual range for 3 days, and your check-up was high too", "soon"))
 
