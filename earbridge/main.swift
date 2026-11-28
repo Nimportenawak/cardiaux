@@ -21,11 +21,12 @@ if args.contains("--stream") {
 /// --hr-scan: list Bluetooth heart-rate broadcasters for 30 s and print any readings.
 func runHRScan() -> Never {
     let hr = HeartRateClient(scanOnly: true)
+    hr.scanAll = args.contains("--all")
     hr.onState = { print($0) }
     hr.onBPM = { bpm, name in print("HR \(bpm) bpm from \(name)") }
     print("Scanning 30 s. On the Garmin, switch on Broadcast Heart Rate.")
     Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { _ in print("Scan done."); exit(0) }
-    RunLoop.main.run()
+    withExtendedLifetime(hr) { RunLoop.main.run() }   // keep the Bluetooth client alive
     exit(0)
 }
 
@@ -145,7 +146,7 @@ func runStream() -> Never {
         if !firstSample { print("Waiting for AirPods motion data... sent=\(sent) failed=\(failed) last_http=\(lastStatus)"); return }
         print("rate=\(hz) Hz sent=\(sent) failed=\(failed) last_http=\(lastStatus)" + (lastBPM > 0 ? " garmin=\(lastBPM)" : ""))
     }
-    RunLoop.main.run()
+    withExtendedLifetime((hrClient, delegate, mgr)) { RunLoop.main.run() }   // keep clients alive
     exit(0)
 }
 

@@ -16,6 +16,8 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     var onBPM: ((Int, String) -> Void)?
     var onState: ((String) -> Void)?
 
+    var scanAll = false   // scan every BLE device (some watches do not advertise 180D)
+
     init(scanOnly: Bool = false, nameFilter: String? = nil, pinnedID: UUID? = nil) {
         self.scanOnly = scanOnly
         self.pinnedID = pinnedID
@@ -33,7 +35,7 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 onState?("Found connected heart-rate device: \(p.name ?? "unnamed")")
                 if !scanOnly && matches(p) { connect(p) }
             }
-            c.scanForPeripherals(withServices: [Self.hrService],
+            c.scanForPeripherals(withServices: scanAll ? nil : [Self.hrService],
                                  options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
         case .unauthorized:
             onState?("ERROR: Bluetooth permission denied. System Settings > Privacy & Security > Bluetooth, allow EarBridge.")
@@ -48,6 +50,11 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard seen.insert(p.identifier).inserted else { return }
         let name = p.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? "unnamed"
+        if scanAll {
+            let svcs = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []).map { $0.uuidString }
+            do { onState?("device: \(name)  id=\(p.identifier.uuidString)  RSSI \(RSSI)  services=\(svcs)") }
+            return
+        }
         let ok = matches(p, name)
         onState?("Heart-rate broadcaster found: \(name)  id=\(p.identifier.uuidString)  RSSI \(RSSI)"
                  + (scanOnly ? "" : (ok ? "  <- using this one" : "  - ignored")))
