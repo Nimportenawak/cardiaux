@@ -65,10 +65,25 @@ def test_value_goes_stale():
 
 def test_beats_have_interval_and_acceleration():
     est = HREstimator()
-    s = _synthetic(60, seconds=14)
-    est.update(s, now=s[-1]["t"])
+    s = _synthetic(60, seconds=20)
+    # feed like the server: a call every 0.5 s with the samples received so far
+    for k in range(int(10.5 * FS), len(s) + 1, int(0.5 * FS)):
+        est.update(s[:k], now=s[k - 1]["t"])
     beats = est.result(now=s[-1]["t"])["beats"]
     assert len(beats) >= 7
     ibis = [b["ibi_ms"] for b in beats if "ibi_ms" in b]
     assert ibis and all(abs(i - 1000) <= 100 for i in ibis)
     assert all(b["accel_mg"] >= 0 for b in beats)
+
+
+def test_beats_arrive_within_about_one_second():
+    est = HREstimator()
+    s = _synthetic(60, seconds=20)
+    lags = []
+    for k in range(int(10.5 * FS), len(s) + 1, int(0.5 * FS)):
+        now = s[k - 1]["t"]
+        n = len(est.beats)
+        est.update(s[:k], now=now)
+        if n:  # skip the first call, which backfills the opening window
+            lags += [now - b["t"] for b in list(est.beats)[n:]]
+    assert lags and max(lags) <= 1.2

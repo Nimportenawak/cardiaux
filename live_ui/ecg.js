@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var SPAN_S = 8;      // seconds visible
-  var DELAY_S = 3.5;   // beats are confirmed a few seconds late; draw slightly in the past
+  var DELAY_S = 1.2;   // beats are confirmed ~1 s late; draw slightly in the past
   var $ = function (id) { return document.getElementById(id); };
   var cv = $('ecg'), ctx = cv.getContext('2d');
   var beats = [];      // {t, accel_mg, ibi_ms}

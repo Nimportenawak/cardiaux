@@ -15,7 +15,7 @@ ACTIVITY_WINDOW_S = 1.0  # RMS window
 STILL_THRESHOLD_G = 0.02
 MAX_RECENT = 10
 MAX_SAMPLES = 12000      # hard cap, safety net
-HR_EVERY_S = 2.0         # recompute AirPods heart rate at most this often
+HR_EVERY_S = 0.5         # AirPods heart-rate update cadence (BPM itself every 1 s)
 
 
 def quat_to_euler_deg(qx: float, qy: float, qz: float, qw: float):

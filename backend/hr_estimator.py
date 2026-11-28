@@ -19,7 +19,9 @@ LO_BPM, HI_BPM = 45.0, 150.0
 STILL_STD_G = 0.006        # std of |userAcceleration| over the window
 AGREE_BPM = 8.0            # ry vs PCA estimate must agree within this
 SMOOTH_N = 3               # median over the last accepted windows
-STALE_S = 20.0             # drop the shown value if nothing accepted for this long
+STALE_S = 20.0
+BPM_EVERY_S = 1.0          # recompute the BPM number this often
+BEAT_WINDOW_S = 5.0        # window for low-latency beat detection             # drop the shown value if nothing accepted for this long
 
 _SOS_HI = butter(4, [5, 24], btype="band", fs=FS, output="sos")
 _SOS_ENV = butter(2, [0.7, 3.0], btype="band", fs=FS, output="sos")
@@ -106,15 +108,15 @@ def detect_beats(X: np.ndarray, t0: float, bpm: float) -> list:
     return beats
 
 
-def resample(samples: list, end_t: float) -> Optional[np.ndarray]:
-    """Uniform 50 Hz grid over [end_t - WINDOW_S, end_t] from raw samples, or None if too sparse."""
-    win = [s for s in samples if s["t"] >= end_t - WINDOW_S - 0.1]
-    if len(win) < 0.8 * WINDOW_S * FS:
+def resample(samples: list, end_t: float, window_s: float = WINDOW_S) -> Optional[np.ndarray]:
+    """Uniform 50 Hz grid over [end_t - window_s, end_t] from raw samples, or None if too sparse."""
+    win = [s for s in samples if s["t"] >= end_t - window_s - 0.1]
+    if len(win) < 0.8 * window_s * FS:
         return None
     t = np.array([s["t"] for s in win])
-    if t[-1] - t[0] < 0.9 * WINDOW_S or np.max(np.diff(t)) > 0.5:
+    if t[-1] - t[0] < 0.9 * window_s or np.max(np.diff(t)) > 0.5:
         return None
-    tu = np.arange(end_t - WINDOW_S, end_t, 1 / FS)
+    tu = np.arange(end_t - window_s, end_t, 1 / FS)
     return np.stack([np.interp(tu, t, [s[c] for s in win]) for c in CHANNELS], axis=1)
 
 
@@ -125,18 +127,28 @@ class HREstimator:
         self.last_raw: Optional[dict] = None
         self.beats: deque = deque(maxlen=30)
         self.wave: Optional[dict] = None
+        self._bpm_t = -1e9
 
     def update(self, samples: list, now: float) -> None:
+        """Call often (every 0.5 s). BPM is recomputed every BPM_EVERY_S on a 10 s window;
+        beats are found every call on the last BEAT_WINDOW_S, so they appear within ~1 s."""
         if not samples:
             self.last_status = "no_data"
             return
-        X = resample(samples, samples[-1]["t"])
+        end = samples[-1]["t"]
+        if now - self._bpm_t >= BPM_EVERY_S:
+            self._bpm_t = now
+            self._update_bpm(samples, end, now)
+        self._update_beats(samples, end, now)
+
+    def _update_bpm(self, samples: list, end: float, now: float) -> None:
+        X = resample(samples, end)
         if X is None:
             self.last_status = "measuring"
             return
         r = estimate_window(X)
         self.last_raw = r
-        self.wave = vibration_wave(X, samples[-1]["t"] - WINDOW_S)
+        self.wave = vibration_wave(X, end - WINDOW_S)
         if r["acc_std"] > STILL_STD_G:
             self.last_status = "hold_still"
             return
@@ -146,13 +158,22 @@ class HREstimator:
             return
         self.accepted.append((now, ry))
         self.last_status = "ok"
-        # windows overlap (10 s window every 2 s): only keep beats newer than the last kept one
+
+    def _update_beats(self, samples: list, end: float, now: float) -> None:
+        fresh = [b for t, b in self.accepted if now - t <= STALE_S]
+        if not fresh or self.last_status not in ("ok", "ok_holding"):
+            return
+        X = resample(samples, end, BEAT_WINDOW_S)
+        if X is None or float(np.sqrt((X[:, :3] ** 2).sum(1)).std()) > STILL_STD_G:
+            return
+        bpm = float(np.median(fresh))
         last_t = self.beats[-1]["t"] if self.beats else -1.0
-        t0 = samples[-1]["t"] - WINDOW_S
-        new = [b for b in detect_beats(X, t0, ry) if b["t"] > last_t + 0.3]
-        if new and self.beats and "ibi_ms" not in new[0]:
+        min_gap = 0.6 * 60.0 / bpm  # windows overlap: keep only beats clearly after the last one
+        new = [b for b in detect_beats(X, end - BEAT_WINDOW_S, bpm) if b["t"] > last_t + min_gap]
+        if new and self.beats:
             gap = new[0]["t"] - last_t
-            if 60.0 / HI_BPM <= gap <= 60.0 / LO_BPM:
+            new[0].pop("ibi_ms", None)
+            if gap <= 1.3 * 60.0 / bpm:
                 new[0]["ibi_ms"] = int(round(gap * 1000))
         self.beats.extend(new)
 
