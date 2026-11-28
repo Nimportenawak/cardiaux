@@ -72,3 +72,9 @@ button:disabled{opacity:.5;cursor:default}
 .ecg-status{display:flex;flex-direction:column;justify-content:center;gap:.3em;min-width:12em;font-size:clamp(14px,1.2vw,22px)}
 .ecg-status .unit{font-size:inherit}
 .ecg-card.paused .ecg-bpm.avg .big{color:var(--acc)}
+.ecg-bpm.fused .big{color:#f5d76e}
+.ecg-card.paused .ecg-bpm.fused .big{color:#f5d76e}
+.cmp{margin-top:.8em}
+#cmpChart{width:100%;height:clamp(110px,14vh,220px);margin-top:.3em}
+.k{display:inline-block;width:.9em;height:3px;vertical-align:middle;margin:0 .3em 0 .9em}
+.k.ap{background:var(--acc)}.k.gm{background:var(--bad)}.k.fu{background:#f5d76e}

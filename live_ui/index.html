@@ -28,6 +28,11 @@
         <div><span class="big" id="apAvgBpm">--</span><span class="unit">bpm</span></div>
         <span class="unit" id="apDelta">Compare with the Garmin</span>
       </div>
+      <div class="ecg-bpm fused">
+        <span class="lbl">Combined heart rate</span>
+        <div><span class="big" id="fusedBpm">--</span><span class="unit">bpm</span></div>
+        <span class="unit" id="fusedNote">No heart rate yet</span>
+      </div>
       <div class="ecg-status">
         <span class="unit" id="apStatus">Waiting for AirPods</span>
         <span class="unit" id="apAvg"></span>
@@ -38,6 +43,10 @@
       </div>
     </div>
     <canvas id="ecg" width="1600" height="300"></canvas>
+    <div class="cmp">
+      <span class="lbl">AirPods vs Garmin, last 2 min <small><i class="k ap"></i>AirPods average <i class="k gm"></i>Garmin <i class="k fu"></i>combined</small></span>
+      <canvas id="cmpChart" width="1600" height="220"></canvas>
+    </div>
     <p class="ecg-note">ECG-style animation timed to the heartbeats detected by the AirPods. It is not an electrocardiogram. Bottom trace: the measured heartbeat vibration envelope.</p>
   </section>
   <section class="card head-card">
@@ -74,6 +83,7 @@
   </section>
 </main>
 <script src="ecg.js"></script>
+<script src="compare.js"></script>
 <script src="live.js"></script>
 </body>
 </html>

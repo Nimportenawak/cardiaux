@@ -8,7 +8,7 @@ export INGEST_TOKEN=${INGEST_TOKEN:-localtest}
 API=$!
 sleep 3
 open -n --stdout /tmp/earbridge.log --stderr /tmp/earbridge.log earbridge/build/EarBridge.app \
-  --args --stream --url http://127.0.0.1:8000 --token "$INGEST_TOKEN"
+  --args --stream --garmin --url http://127.0.0.1:8000 --token "$INGEST_TOKEN"
 sleep 1
 BRIDGE=$(pgrep -nf EarBridge.app/Contents/MacOS/EarBridge)
 echo "Dashboard: http://127.0.0.1:8000/live/   Bridge log: /tmp/earbridge.log"
