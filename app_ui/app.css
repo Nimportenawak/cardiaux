@@ -196,3 +196,45 @@ button:disabled { opacity: .5; cursor: default; }
 
 /* keep line breaks and bullet lists from the model (rendered as text, never HTML) */
 .msg{white-space:pre-line}
+
+/* v9: no turn status (Thinking… is the only progress signal) and no dashed connector */
+.turn, .turn.old { border: 0; padding: 12px 0 0; margin: 0 0 14px; border-radius: 0; }
+.chip-status, .turn .chip-status { display: none !important; }
+.bubble.last::after { display: none; }
+
+/* v9: check-up uses the same rounded language as the rest of the app */
+.app { overflow: hidden; }
+.checkup { border-radius: inherit; background: var(--tint, #fff); }
+.checkup .ring { background: #fff; border-radius: 50%; box-shadow: 0 18px 50px rgba(30, 40, 60, .10); }
+.checkup .live-bpm { background: #fff; border-radius: 22px; padding: 10px 22px; box-shadow: 0 8px 24px rgba(30, 40, 60, .07); }
+.checkup .hint, .checkup .cu-src { background: #F2F4F8; border-radius: 999px; padding: 6px 14px; }
+.checkup .ghost, .checkup button { border-radius: 999px; }
+
+/* v9: tap the resting heart rate card to see it bigger */
+.spark { cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; }
+.spark:hover, .spark:focus-visible { transform: rotate(-2deg) scale(1.03); outline: none; box-shadow: 0 22px 50px rgba(30, 40, 60, .16); }
+.bigchart { position: absolute; inset: 0; z-index: 45; background: rgba(20, 24, 36, .35); display: flex; align-items: center; justify-content: center; padding: 18px; border-radius: inherit; animation: bcIn .18s ease; }
+.bigchart-panel { width: 100%; background: #fff; border-radius: 26px; padding: 18px 18px 16px; box-shadow: 0 30px 80px rgba(20, 24, 36, .25); }
+.bigchart-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.bc-title { font-size: 17px; font-weight: 700; color: #2B2E36; }
+.bc-sub { font-size: 13px; color: var(--grey); margin-top: 2px; }
+.bc-close { border: 0; background: #EEF0F4; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; line-height: 1; color: #5f636d; cursor: pointer; }
+.bc-big { font-size: 30px; font-weight: 700; color: var(--orange); margin: 10px 0 4px; }
+.bc-svg { width: 100%; height: auto; display: block; }
+.bc-axis { font-size: 11px; fill: #8A8F9A; }
+.bc-band { font-size: 10.5px; fill: #2E8B57; }
+.bc-val { font-size: 11.5px; font-weight: 600; fill: #2B2E36; }
+.bc-val.out { fill: #F26A21; }
+.bc-note { font-size: 13.5px; line-height: 1.45; color: #5C5F69; margin: 8px 2px 0; }
+@keyframes bcIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spark, .bigchart { transition: none; animation: none; } }
+
+/* v10: layering fix. ".app > *" made every child relative with z-index 1, which put the
+   menu under the chat and pushed the check-up overlay into the page flow. */
+.app > .top { z-index: 30; }
+.app > .checkup { position: absolute; inset: 0; z-index: 40; }
+.app > .sheet { position: absolute; inset: 0; z-index: 35; }
+.app > .bigchart { position: absolute; inset: 0; z-index: 45; }
+
+/* v12: check-up shows only the countdown and the live bpm (no source line, no hold-still hint) */
+.checkup .cu-src, .checkup .hint { display: none !important; }

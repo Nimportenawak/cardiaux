@@ -213,7 +213,13 @@
     var v = h.slice(-7).map(function (x) { return Number(x && x.resting_hr); });
     return v.every(function (x) { return isFinite(x) && x > 0; }) ? v : null;
   }
+  var lastDays = null, lastRange = null;
+  function rememberHistory(r) {
+    if (r && Array.isArray(r.history_7d) && r.history_7d.length) lastDays = r.history_7d;
+    if (r && Array.isArray(r.usual_range) && r.usual_range.length === 2) lastRange = r.usual_range;
+  }
   function findSeries(r) {
+    rememberHistory(r);
     var f7 = fromH7(r.history_7d);
     if (f7) return f7;
     var found = null;
@@ -236,6 +242,76 @@
     var vals = found.slice(-7).map(Number);
     return vals.every(function (x) { return isFinite(x); }) ? vals : null;
   }
+  // ---------- enlarged resting heart rate chart ----------
+  function openBigChart(vals) {
+    var NS = "http://www.w3.org/2000/svg";
+    var days = (lastDays && lastDays.length === vals.length) ? lastDays : null;
+    var ov = el("div", "bigchart");
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "Resting heart rate, last 7 days");
+    var panel = el("div", "bigchart-panel");
+    var head = el("div", "bigchart-head");
+    var tt = el("div", null);
+    tt.appendChild(el("div", "bc-title", "Resting heart rate"));
+    tt.appendChild(el("div", "bc-sub", "Last 7 days" + (lastRange ? " · usual range " + Math.round(lastRange[0]) + "-" + Math.round(lastRange[1]) + " bpm" : "")));
+    head.appendChild(tt);
+    var close = el("button", "bc-close", "\u00d7");
+    close.setAttribute("aria-label", "Close");
+    head.appendChild(close);
+    panel.appendChild(head);
+    panel.appendChild(el("div", "bc-big", Math.round(vals[vals.length - 1]) + " bpm today"));
+
+    var W = 340, H = 220, L = 34, R = 22, T = 16, B = 30;
+    var lo = Math.min.apply(null, vals.concat(lastRange || [])) - 4;
+    var hi = Math.max.apply(null, vals.concat(lastRange || [])) + 4;
+    function X(i) { return L + i * ((W - L - R) / (vals.length - 1)); }
+    function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("class", "bc-svg");
+    function add(tag, attrs, text) {
+      var n = document.createElementNS(NS, tag);
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      if (text !== undefined) n.textContent = text;
+      svg.appendChild(n);
+      return n;
+    }
+    if (lastRange) {
+      add("rect", { x: L, y: Y(lastRange[1]), width: W - L - R, height: Y(lastRange[0]) - Y(lastRange[1]), fill: "#E3F4EC", rx: 6 });
+      add("text", { x: W - R - 4, y: Y(lastRange[1]) - 4, "text-anchor": "end", class: "bc-band" }, "your usual range");
+    }
+    [lo + 4, (lo + hi) / 2, hi - 4].forEach(function (v) {
+      add("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#EEF0F4" });
+      add("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", class: "bc-axis" }, String(Math.round(v)));
+    });
+    add("polyline", { points: vals.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); }).join(" "),
+      fill: "none", stroke: "#2B2E36", "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
+    vals.forEach(function (v, i) {
+      var out = lastRange && v > lastRange[1];
+      var isLast = i === vals.length - 1;
+      add("circle", { cx: X(i), cy: Y(v), r: isLast ? 6 : 4, fill: out ? "#F26A21" : "#2B2E36" });
+      add("text", { x: X(i), y: Y(v) - 10, "text-anchor": "middle", class: out ? "bc-val out" : "bc-val" }, String(Math.round(v)));
+      var lab = days ? new Date(days[i].date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" }) : (isLast ? "Today" : "");
+      add("text", { x: X(i), y: H - 8, "text-anchor": "middle", class: "bc-axis" }, isLast ? "Today" : lab);
+    });
+    panel.appendChild(svg);
+    var above = lastRange ? vals.filter(function (v) { return v > lastRange[1]; }).length : 0;
+    panel.appendChild(el("p", "bc-note", lastRange
+      ? (above ? above + " of the last 7 days were above your usual range (orange). One reading is not a diagnosis; the pattern over days is what matters."
+               : "All 7 days are within your usual range.")
+      : "Daily resting heart rate from your history."));
+    ov.appendChild(panel);
+    function shut() { ov.remove(); document.removeEventListener("keydown", esc); }
+    function esc(e) { if (e.key === "Escape") shut(); }
+    close.addEventListener("click", shut);
+    ov.addEventListener("click", function (e) { if (e.target === ov) shut(); });
+    document.addEventListener("keydown", esc);
+    $("app").scrollTop = 0;
+    $("app").appendChild(ov);
+    close.focus();
+  }
+
   function sparkCard(vals) {
     var card = el("div", "spark");
     card.appendChild(el("div", "st", "Resting heart rate"));
@@ -265,6 +341,11 @@
     svg.appendChild(dot);
     card.appendChild(svg);
     card.appendChild(el("div", "sv", Math.round(vals[vals.length - 1]) + " bpm today"));
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-label", "Show resting heart rate chart larger");
+    card.addEventListener("click", function () { openBigChart(vals); });
+    card.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBigChart(vals); } });
     return card;
   }
 
@@ -481,6 +562,7 @@
     $("sheet").hidden = true;
     closeMenu();
     cu = { left: T, readings: [], sources: [], timer: null };
+    $("app").scrollTop = 0;
     $("checkup").hidden = false;
     $("ring-fg").style.strokeDashoffset = "0";
     $("secs").textContent = T;
@@ -604,6 +686,7 @@
           t.appendChild(el("div", "msg assistant", n.message));
           history.push({ role: "assistant", content: String(n.message).slice(0, 2000) });
         }
+        rememberHistory(n);
         var sv = fromH7(n.history_7d);
         if (sv) t.appendChild(sparkCard(sv));
         if (n.card) t.appendChild(cardsRow([insightCard(n.card, true)]));

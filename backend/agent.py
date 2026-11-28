@@ -145,6 +145,14 @@ def _assess() -> dict:
     return history.assess(history.load_history("demo"))
 
 
+def _usual_range() -> list[float]:
+    """The person's usual resting range [lo, hi] from assess(), for the enlarged chart."""
+    try:
+        return [round(float(x), 1) for x in _assess().get("usual_range", [])][:2]
+    except Exception:
+        return []
+
+
 def _history_7d() -> list[dict]:
     """Last 7 days of resting heart rate for the sparkline card: [{"date", "resting_hr"}]."""
     try:
@@ -278,7 +286,7 @@ def nudge(settings: Settings, client=None) -> dict:
             f"{a.get('headline', 'Your heart rate looks a little different lately')}. "
             "Want to do a 60-second check-up together?"
         )
-    return {"speak": True, "message": message, "card": card, "source": source, "history_7d": _history_7d()}
+    return {"speak": True, "message": message, "card": card, "source": source, "history_7d": _history_7d(), "usual_range": _usual_range()}
 
 
 # --- chat ---
@@ -421,7 +429,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
         note = NOT_BOOKED_FR if fr else NOT_BOOKED_EN
         reply = f"{reply}\n\n{note}".strip()
         steps.append({"label": "Prepared an appointment for your approval", "detail": "nothing is booked until you approve"})
-    return {"reply": reply, "cards": cards, "source": source, "steps": steps, "history_7d": _history_7d()}
+    return {"reply": reply, "cards": cards, "source": source, "steps": steps, "history_7d": _history_7d(), "usual_range": _usual_range()}
 
 
 def book(action_id: str, slot: str, reason: str) -> dict | None:
