@@ -38,3 +38,15 @@ aidlc/.aidlc-readonly-latch
 !.env.example
 .DS_Store
 node_modules/
+
+# cardiaux: local data, captures, models, venv (never commit)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+captures/
+local_outputs/
+models/
+*.zip
+*.pdf

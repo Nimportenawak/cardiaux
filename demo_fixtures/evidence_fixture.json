@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "context_id": "fixture-001",
+  "source_mode": "fixture",
+  "as_of": "2025-08-19T09:00:00",
+  "baseline": {"resting_hr_bpm": 62, "sleep_hours": 7.5, "valid_days": 28},
+  "recent": {"resting_hr_bpm": 78, "sleep_hours": 5.2, "duration_days": 3},
+  "event": {"reason": "persistent_resting_hr_deviation", "delta_bpm": 16},
+  "limitations": ["Authored illustrative scenario, not clinical data."]
+}
