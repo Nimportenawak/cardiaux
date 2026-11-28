@@ -20,7 +20,7 @@ if args.contains("--stream") {
 
 /// --hr-scan: list Bluetooth heart-rate broadcasters for 30 s and print any readings.
 func runHRScan() -> Never {
-    let hr = HeartRateClient()
+    let hr = HeartRateClient(scanOnly: true)
     hr.onState = { print($0) }
     hr.onBPM = { bpm, name in print("HR \(bpm) bpm from \(name)") }
     print("Scanning 30 s. On the Garmin, switch on Broadcast Heart Rate.")
@@ -85,8 +85,13 @@ func runStream() -> Never {
     var lastBPM = 0
     if args.contains("--garmin") {
         // Default to Garmin devices only; override with --hr-name <text>, or --hr-name any.
+        // --hr-id <uuid> pins one exact device (find it with --hr-scan). Without it, only devices
+        // named Venu/Garmin are accepted (override with --hr-name <text>|any).
         let filter = argValue("--hr-name") ?? "venu|garmin"
-        let c = HeartRateClient(nameFilter: filter == "any" ? nil : filter)
+        let pinned = argValue("--hr-id").flatMap { UUID(uuidString: $0) }
+        if argValue("--hr-id") != nil && pinned == nil { print("ERROR: --hr-id is not a valid UUID"); exit(64) }
+        print(pinned != nil ? "[garmin] pinned to device \(pinned!.uuidString)" : "[garmin] not pinned: accepting devices named \(filter)")
+        let c = HeartRateClient(nameFilter: filter == "any" ? nil : filter, pinnedID: pinned)
         c.onState = { print("[garmin] \($0)") }
         c.onBPM = { bpm, _ in
             lastBPM = bpm
