@@ -211,6 +211,7 @@
         scrollDown();
       });
       b.setAttribute("aria-expanded", "false");
+      b.tabIndex = -1; b.removeAttribute("aria-expanded"); b.setAttribute("aria-hidden", "false");
       btns[name] = b;
       row.appendChild(b);
     });

@@ -283,3 +283,8 @@ button:disabled { opacity: .5; cursor: default; }
 .timeline li::before { top: 8px; width: 10px; height: 10px; }
 .timeline.clipped li:nth-child(n+5) { display: none; }
 .more { background: none; border: 0; color: var(--blue); font-weight: 600; font-size: 13.5px; padding: 6px 0 2px 22px; cursor: pointer; }
+
+/* v18: "via ..." chips are plain labels: no click, no expanding detail */
+.tools .tool { pointer-events: none; cursor: default; transform: none !important; transition: none; }
+.tools .tool.open { background: #EEF0F4; }
+.tools .tool-detail, .tool-detail { display: none !important; }
