@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from backend import agent
+from backend import agent, mo_content
 from backend.config import get_settings
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -24,6 +24,9 @@ class Checkup(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Msg] = Field(min_length=1, max_length=20)
     checkup: Checkup | None = None
+    checkin: dict | None = None
+    intent: Literal["exercise_plan", "meal_plan", "doctor_questions", "book"] | None = None
+    answers: dict[str, str] | None = None
 
 
 class BookRequest(BaseModel):
@@ -43,7 +46,20 @@ def post_chat(req: ChatRequest):
         [m.model_dump() for m in req.messages],
         req.checkup.model_dump() if req.checkup else None,
         get_settings(),
+        checkin=req.checkin,
+        mo_intent=req.intent,
+        answers=req.answers,
     )
+
+
+class RecordRequest(BaseModel):
+    checkin: dict
+    answers: dict[str, str] = Field(default_factory=dict)
+
+
+@router.post("/record")
+def post_record(req: RecordRequest):
+    return {"text": mo_content.record_text(req.checkin, req.answers)}
 
 
 @router.post("/book")

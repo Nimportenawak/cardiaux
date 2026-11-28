@@ -1,5 +1,4 @@
-import re
-"""Heart companion agent: nudge, chat with tool use, demo booking.
+"""Heart companion agent (Mo): nudge, chat with tool use, demo booking.
 
 Safety lives here in code: red-flag keywords force an urgent appointment card and an
 emergency line, and appointments are refused unless the assessment or symptoms justify them.
@@ -7,6 +6,7 @@ Never logs keys, prompts or message content.
 """
 import json
 import logging
+import re
 import random
 import time
 import uuid
@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 
 from anthropic import Anthropic
 
+from backend import mo_content
 from backend.config import Settings
 
 log = logging.getLogger("cardiaux.agent")
@@ -28,11 +29,12 @@ RED_FLAGS = (
     "chest pain", "faint", "breathless", "cannot breathe", "can't breathe", "cant breathe",
     "short of breath", "douleur poitrine", "douleur dans la poitrine", "douleur thoracique",
     "malaise", "essoufl", "syncope", "evanou", "évanou",
+    "pain in my chest", "pain in the chest", "crushing", "chest pressure", "tight chest", "chest tightness",
 )
 EMERGENCY_EN = "If you have chest pain, feel faint or cannot breathe, call emergency services now: 15 or 112. Do not wait for an appointment."
 EMERGENCY_FR = "Si vous avez une douleur à la poitrine, un malaise ou du mal à respirer, appelez les urgences maintenant : 15 ou 112. N'attendez pas un rendez-vous."
 
-SYSTEM_PROMPT = """You are Pulse, a warm and caring heart companion in a wellness prototype (not a medical device).
+SYSTEM_PROMPT = """You are Mo, a warm and caring heart companion in a wellness prototype (not a medical device).
 Voice: talk like a kind friend who knows a bit about health, never like a doctor or a report.
 Start by acknowledging the person (their question, how they might feel, or something they did well).
 Use "you" and "we", contractions and gentle words ("a little", "let's", "worth a gentle look").
@@ -49,7 +51,7 @@ Reply in the language of the person's latest message. Keep it short enough to re
 
 Assessment (computed by code before you): {assess}
 Live heart rate: {live}
-Check-up result: {checkup}"""
+Check-up result: {checkup}{mo_block}"""
 
 TOOLS = [
     {
@@ -127,7 +129,7 @@ def ideas(now: datetime | None = None) -> list[dict]:
     out = []
     if a.get("should_speak"):
         out.append({"title": "Why is my heart rate up?", "prompt": "Why is my resting heart rate above my usual range?"})
-    out.append({"title": "Take the 60-second check-up", "prompt": "I'd like to do the 60-second check-up."})
+    out.append({"title": "Take the 15-second check-up", "prompt": "I'd like to do the 15-second check-up."})
     if hour >= 18 or hour < 5:
         out.append({"title": "Wind-down plan for tonight", "prompt": "Can you give me a wind-down plan for tonight?"})
     else:
@@ -233,12 +235,31 @@ def make_slots(now: datetime | None = None) -> list[str]:
     return out
 
 
-def appointment_card(reason: str, urgency: str) -> dict:
+def emergency_card(fr: bool, checkin: dict | None = None) -> dict:
+    """Shown first on any red flag. The contact comes from the check-in (scenario) or the profile."""
+    contact = (checkin or {}).get("emergency_contact") or mo_content.load_profile().get("emergency_contact") or {}
+    actions = [{"label": "Appeler le 15 (SAMU)" if fr else "Call 15 (SAMU)", "tel": "15"},
+               {"label": "Appeler le 112" if fr else "Call 112", "tel": "112"}]
+    if contact.get("phone"):
+        who = contact.get("name") or "contact"
+        actions.append({"label": f"Appeler {who}, votre contact d'urgence" if fr else f"Call {who}, your emergency contact",
+                        "tel": contact["phone"]})
+    return {"type": "emergency", "title": "Appelez de l'aide maintenant" if fr else "Call for help now",
+            "text": EMERGENCY_FR if fr else EMERGENCY_EN, "actions": actions}
+
+
+def appointment_card(reason: str, urgency: str, checkin: dict | None = None, answers: dict | None = None) -> dict:
     if urgency not in ("routine", "soon", "urgent"):
         urgency = "soon"
     reason = str(reason)[:300]
     action_id = "act-" + uuid.uuid4().hex[:10]
-    _PENDING[action_id] = {"reason": reason, "status": "waiting_approval"}
+    _PENDING[action_id] = {"reason": reason, "status": "waiting_approval", "checkin": checkin, "answers": answers or {}}
+    if checkin:
+        slots = list(mo_content.TELECONSULT_SLOTS)
+        log_activity(f"Proposed a teleconsult ({urgency}); waiting for your approval", "waiting_approval")
+        return {"type": "appointment", "title": "Talk to a doctor", "reason": reason, "urgency": urgency,
+                "slots": slots, "buttons": mo_content.slot_buttons(slots, action_id),
+                "note": "Demo: no real booking", "action_id": action_id, "requires_approval": True}
     log_activity(f"Proposed a doctor appointment ({urgency}); waiting for your approval", "waiting_approval")
     return {
         "type": "appointment",
@@ -299,7 +320,7 @@ def nudge(settings: Settings, client=None) -> dict:
                 max_tokens=200,
                 system=(
                     "You are a warm heart companion in a wellness prototype. Write 1-2 short sentences "
-                    "opening the conversation about the data below, ending with an offer of a 60-second "
+                    "opening the conversation about the data below, ending with an offer of a 15-second "
                     "check-up. No diagnosis, no medication advice, no alarming words. English."
                 ),
                 messages=[{"role": "user", "content": json.dumps(a)[:2000]}],
@@ -312,7 +333,7 @@ def nudge(settings: Settings, client=None) -> dict:
     if not message:
         message = (
             f"{a.get('headline', 'Your heart rate looks a little different lately')}. "
-            "Want to do a 60-second check-up together?"
+            "Want to do a 15-second check-up together?"
         )
     return {"speak": True, "message": message, "card": card, "source": source, "history_7d": _history_7d(), "usual_range": _usual_range()}
 
@@ -360,13 +381,70 @@ def _escalate(a: dict, checkup: dict | None) -> tuple[dict, bool]:
     return a, False
 
 
-def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=None) -> dict:
+MO_INTENTS = ("exercise_plan", "meal_plan", "doctor_questions", "book")
+_MO_INSTR = {
+    "exercise_plan": "Write 1-2 warm sentences introducing the exercise plan card. Do not list the plan.",
+    "meal_plan": "Write 1-2 warm sentences introducing the meal plan card. Do not list the plan.",
+    "doctor_questions": "Write 1-2 warm sentences introducing the questions a doctor would ask. Do not ask them yourself.",
+    "book": "Write 1-2 warm sentences about booking a doctor. Slots are shown as buttons; never say anything is booked.",
+}
+
+
+def _mo_block(checkin: dict | None, mo_intent: str | None, answers: dict | None) -> str:
+    if not checkin:
+        return ""
+    keep = {k: checkin.get(k) for k in ("score", "colour", "rule_text", "risk_tier", "parts", "features", "adjustments", "should_book")}
+    out = ("\n\nHeart Health Score (locked by rules; you may never change the colour or the score, only explain them): "
+           + json.dumps(keep)[:3000]
+           + "\nProfile: " + json.dumps(mo_content.load_profile())
+           + "\nMemory: " + json.dumps([m["text"] for m in memory_items()]))
+    if answers:
+        out += "\nAnswers to the doctor's questions: " + json.dumps(answers)
+    if mo_intent in _MO_INSTR:
+        out += "\nThis turn: " + _MO_INSTR[mo_intent]
+    else:
+        out += "\nThis turn: explain today's score and colour in 2-3 plain sentences and offer the next step; on red say gently that a doctor should see this and offer to book."
+    return out
+
+
+def _mo_card(mo_intent, checkin, answers, allowed, appt):
+    if mo_intent == "exercise_plan":
+        return mo_content.exercise_plan(checkin)
+    if mo_intent == "meal_plan":
+        return mo_content.meal_plan(checkin)
+    if mo_intent == "doctor_questions":
+        return mo_content.questions_card(checkin, answers)
+    if mo_intent == "book" and allowed:
+        return appt("Heart Health Score " + str(checkin.get("score")) + ", " + str(checkin.get("colour")), "soon")
+    return None
+
+
+def _template_mo(checkin: dict, mo_intent: str | None, flag: bool, fr: bool) -> str:
+    if flag:
+        return EMERGENCY_FR if fr else EMERGENCY_EN
+    colour = checkin.get("colour")
+    if mo_intent == "exercise_plan":
+        return "Here's a week that fits your day. " + ("Gentle walks only until you've been seen." if colour == "red" else "Keep to the talk test.")
+    if mo_intent == "meal_plan":
+        return "Here's a week of quick vegetarian meals, plus a shopping list."
+    if mo_intent == "doctor_questions":
+        return "A few quick questions, the ones a doctor would ask. Pick what fits."
+    if mo_intent == "book":
+        return "Here are a few times that fit your calendar. Tap one if you'd like it."
+    return (f"Your Heart Health Score today is {checkin.get('score')}, {colour}. {checkin.get('rule_text') or ''} "
+            "I'm here to explain it, not to diagnose.").strip()
+
+
+def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=None,
+         checkin: dict | None = None, mo_intent: str | None = None, answers: dict | None = None) -> dict:
     from backend import intents as _intents
     a0 = _assess()
     a, escalated = _escalate(a0, checkup)
     user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     remember_preferences(user_text)
-    intent = None if checkup else _intents.detect(user_text)
+    answers = mo_content.clean_answers(answers)
+    mo_intent = mo_intent if mo_intent in MO_INTENTS else None
+    intent = None if (checkup or checkin or mo_intent) else _intents.detect(user_text)
     steps: list[dict] = []
     rng = a0.get("usual_range") or ["?", "?"]
     steps.append({"label": "Read your last 30 days",
@@ -375,14 +453,15 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
     steps.append({"label": "Checked live heart rate",
                   "detail": f"{live['bpm']} bpm from {str(live['source']).capitalize()}" if live.get("bpm") else "no live reading right now"})
     if checkup and checkup.get("bpm"):
-        log_activity(f"60-second check-up done: {checkup['bpm']} bpm from {checkup.get('source')}")
+        log_activity(f"15-second check-up done: {checkup['bpm']} bpm from {checkup.get('source')}")
         steps.append({"label": "Read your check-up", "detail": f"{checkup['bpm']} bpm from {checkup.get('source')}, {checkup.get('samples')} samples"})
-    flag = has_red_flag(user_text)
+    flag = has_red_flag(user_text) or mo_content.urgent_answer(answers)
     rules = f"severity {a.get('severity')}" + (" (raised after your check-up)" if escalated else "") + (", red-flag symptoms reported" if flag else ", no red flags")
     steps.append({"label": "Applied safety rules", "detail": rules})
     fr = is_french(user_text)
     tool_calls = 0
-    allowed = flag or a.get("severity") in ("see_doctor", "urgent")
+    allowed = flag or a.get("severity") in ("see_doctor", "urgent") or bool(checkin and checkin.get("should_book"))
+    appt = lambda reason, urg: appointment_card(reason, urg, checkin, answers)
     cards: list[dict] = []
     reply = ""
     source = "template"
@@ -393,7 +472,8 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
     if client is not None:
         try:
             system = SYSTEM_PROMPT.format(
-                assess=json.dumps(a)[:3000], live=json.dumps(_live()), checkup=json.dumps(checkup),
+                assess=("see the Heart Health Score below (use only that)" if checkin else json.dumps(a)[:3000]), live=json.dumps(_live()), checkup=json.dumps(checkup),
+                mo_block=_mo_block(checkin, mo_intent, answers),
             )
             if intent in _intents.INSTRUCTIONS:
                 system += ("\n\nThis turn: " + _intents.INSTRUCTIONS[intent]
@@ -428,7 +508,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
                         else:
                             urgency = "urgent" if flag else ("soon" if escalated else inp.get("urgency", "soon"))
                             if not any(c["type"] == "appointment" for c in cards):
-                                cards.append(appointment_card(inp.get("reason", ""), urgency))
+                                cards.append(appt(inp.get("reason", ""), urgency))
                             results.append({"type": "tool_result", "tool_use_id": u.id, "content": "Appointment card shown to the person."})
                     else:
                         results.append({"type": "tool_result", "tool_use_id": u.id, "is_error": True, "content": "Unknown tool."})
@@ -443,8 +523,11 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
         steps.append({"label": "Asked Claude via Qovery",
                       "detail": f"Claude Sonnet ({CHAT_MODEL}) through the Qovery AI gateway, {tool_calls} tool call{'s' if tool_calls != 1 else ''}"})
     if not reply:
-        reply, tcards = _template_chat(user_text, a, checkup, flag)
-        cards = tcards
+        if checkin:
+            reply, cards = _template_mo(checkin, mo_intent, flag, is_french(user_text)), []
+        else:
+            reply, tcards = _template_chat(user_text, a, checkup, flag)
+            cards = tcards
         source = "template"
         steps.append({"label": "Wrote the reply from a template", "detail": "AI model not used"})
     if intent and not flag:
@@ -456,8 +539,15 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
             steps.append({"label": "Prepared a plan from your data" if intent in ("plan_day", "wind_down")
                           else "Looked for everyday factors in your data" if intent == "why_up"
                           else "Listed what I held back", "detail": card.get("title", "")})
-    if escalated and not flag and not any(c["type"] == "appointment" for c in cards):
-        cards.append(appointment_card("Resting heart rate above your usual range for 3 days, and your check-up was high too", "soon"))
+    if checkin and mo_intent:
+        mc = _mo_card(mo_intent, checkin, answers, allowed, appt)
+        if mc:
+            cards.insert(0, mc)
+            steps.append({"label": "Prepared from rules, not from the model", "detail": mc.get("title", "")})
+        elif mo_intent == "book":
+            reply = "You don't need a doctor visit from today's check-in, so I haven't booked anything."
+    if escalated and not checkin and not flag and not any(c["type"] == "appointment" for c in cards):
+        cards.append(appt("Resting heart rate above your usual range for 3 days, and your check-up was high too", "soon"))
 
     if source == "claude":
         reply, replaced = guard_output(reply, fr)
@@ -465,11 +555,13 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
                       "detail": "replaced: it mentioned a dose or a diagnosis" if replaced else "no dose, no diagnosis, no medication advice"})
     if flag:
         if not any(c["type"] == "appointment" for c in cards):
-            cards.insert(0, appointment_card("Symptoms you reported (chest pain, faintness or breathlessness)", "urgent"))
+            cards.insert(0, appt("Symptoms you reported (chest pain, faintness or breathlessness)", "urgent"))
         else:
             for c in cards:
                 if c["type"] == "appointment":
                     c["urgency"] = "urgent"
+        # Mo flow (check-in present): emergency first. Legacy chat keeps the appointment first (existing tests).
+        cards.insert(0 if checkin else len(cards), emergency_card(fr, checkin))
         emergency = EMERGENCY_FR if fr else EMERGENCY_EN
         if "112" not in reply:
             reply = f"{reply}\n\n{emergency}".strip()
@@ -487,4 +579,7 @@ def book(action_id: str, slot: str, reason: str) -> dict | None:
     p["status"] = "approved"
     log_activity(f"You approved the appointment: {slot}")
     code = "".join(random.choices("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", k=4))
-    return {"ok": True, "confirmation": f"DEMO-{code}", "note": "Demo only, no real appointment"}
+    out = {"ok": True, "confirmation": f"DEMO-{code}", "note": "Demo only, no real appointment"}
+    if p.get("checkin"):
+        out["record"] = mo_content.record_text(p["checkin"], p.get("answers"), slot=slot)
+    return out
