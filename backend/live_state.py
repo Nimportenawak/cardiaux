@@ -127,7 +127,10 @@ def fuse_hr(airpods_hr: dict, ref: Optional[dict], air_state: str) -> dict:
         return {"bpm": g, "source": "garmin", "other": None, "note": f"Garmin, {why}"}
     if a is not None:
         return {"bpm": a, "source": "airpods", "other": None, "note": "AirPods, last reading (no Garmin)"}
-    return {"bpm": None, "source": None, "other": None, "note": "No heart rate yet"}
+    note = {"moving": "Hold still to read your heartbeat",
+            "still": "Reading your heartbeat, stay still about 10 s",
+            "no_data": "AirPods not connected"}.get(air_state, "No heart rate yet")
+    return {"bpm": None, "source": None, "other": None, "note": note}
 
 
 class LiveState:

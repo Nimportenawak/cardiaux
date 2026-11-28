@@ -6,6 +6,7 @@ PY=${PY:-/Users/hugobefort/dev/hackathon_alan/.venv/bin}
 export INGEST_TOKEN=${INGEST_TOKEN:-localtest}
 # Garmin: only if HR_DEVICE_ID (pinned Bluetooth id, from earbridge --hr-scan) is set in .env
 HR_DEVICE_ID=${HR_DEVICE_ID:-$(grep -s '^HR_DEVICE_ID=' .env /Users/hugobefort/dev/hackathon_alan/.env | head -1 | cut -d= -f2-)}
+[ -n "$NO_GARMIN" ] && HR_DEVICE_ID=""   # NO_GARMIN=1: AirPods only
 HR_ARGS=()   # Garmin goes through scripts/garmin_bridge.py (Swift scanner unreliable)
 "$PY/uvicorn" backend.main:app --port 8000 &
 API=$!
