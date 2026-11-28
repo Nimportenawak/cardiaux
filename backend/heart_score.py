@@ -167,18 +167,18 @@ def compute(person: str = "U0117", day: str = "2025-10-22", profile: dict | None
     level_detail = f"3-day resting {r3:.0f} bpm" + (f"; {l_note}" if l_note else "")
     if f["pacemaker"]:
         c_loss = int(round(c_loss / 45 * 100))
-        parts = [{"id": "change", "label": "Change from your own normal", "lost": c_loss, "max": 100,
+        parts = [{"id": "change", "label": "Compared with your normal", "lost": c_loss, "max": 100,
                   "detail": change_detail},
-                 {"id": "level", "label": "Resting heart rate level", "lost": 0, "max": 0,
+                 {"id": "level", "label": "Resting heart rate", "lost": 0, "max": 0,
                   "detail": "not scored with a pacemaker"},
-                 {"id": "dip", "label": "Night-time dip", "lost": 0, "max": 0,
+                 {"id": "dip", "label": "Slowing down at night", "lost": 0, "max": 0,
                   "detail": "not scored with a pacemaker"}]
     else:
-        parts = [{"id": "change", "label": "Change from your own normal", "lost": c_loss, "max": 45,
+        parts = [{"id": "change", "label": "Compared with your normal", "lost": c_loss, "max": 45,
                   "detail": change_detail},
-                 {"id": "level", "label": "Resting heart rate level", "lost": l_loss, "max": 30,
+                 {"id": "level", "label": "Resting heart rate", "lost": l_loss, "max": 30,
                   "detail": level_detail},
-                 {"id": "dip", "label": "Night-time dip", "lost": d_loss, "max": 25, "detail": d_detail}]
+                 {"id": "dip", "label": "Slowing down at night", "lost": d_loss, "max": 25, "detail": d_detail}]
     score = max(0, 100 - sum(p["lost"] for p in parts))
 
     tier, why = risk_tier(profile)
@@ -192,16 +192,16 @@ def compute(person: str = "U0117", day: str = "2025-10-22", profile: dict | None
     tachy = r0 > 100 and not (usual > 100 and abs(rise3) < 5)
     if tachy:
         colour, rule = "red", "tachycardia"
-        rule_text = f"Resting heart rate {r0} bpm is above 100 bpm and not your normal."
+        rule_text = f"Your heart rate at rest went above 100 beats a minute, which is not normal for you."
     elif all(over) and over_avg:
         colour, rule = "red", ("over_2_spreads_2_days" if hf else "over_2_5_spreads_3_days")
-        rule_text = f"Resting heart rate more than {thr:g} spreads above your own normal for {need} days in a row."
+        rule_text = f"Your heart has been beating clearly faster than your normal at rest for {need} days in a row."
     elif score >= green_line:
-        colour, rule, rule_text = "green", "score_green", f"Score {score} is on or above the green line ({green_line})."
+        colour, rule, rule_text = "green", "score_green", f"Your heart looks like your normal self today."
     elif score >= amber_line:
-        colour, rule, rule_text = "amber", "score_amber", f"Score {score} is between {amber_line} and {green_line - 1}."
+        colour, rule, rule_text = "amber", "score_amber", f"A little off your normal today. Worth some care."
     else:
-        colour, rule, rule_text = "red", "score_below_red_line", f"Score {score} is under the red line ({amber_line})."
+        colour, rule, rule_text = "red", "score_below_red_line", f"Clearly off your normal today. Worth a doctor's look."
 
     areas = []
     if colour != "green":

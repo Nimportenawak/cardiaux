@@ -491,3 +491,17 @@ body, .app, .app[data-status] { background: #fff !important; --tint: #fff !impor
 
 .appt-flash { animation: apptFlash .9s ease; }
 @keyframes apptFlash { 0% { border-color: #1F2229; } 100% { border-color: #ECEEF2; } }
+
+/* v56: plain-language line under each score part */
+.hc-pd { font-size: 12.5px; color: #6B707B; margin-top: 3px; line-height: 1.35; }
+
+/* v57: emergency card in the app's own design (white, hairline, red only as a thin edge) */
+.emergency { background: #fff !important; border: 1px solid #ECEEF2 !important; border-left: 3px solid #D64545 !important; border-radius: 16px !important; padding: 16px !important; gap: 8px !important; box-shadow: none !important; }
+.emergency h3 { color: #1F2229 !important; font-size: 17px !important; font-weight: 700; }
+.emergency h3::before { content: "Emergency"; display: block; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: #D64545; font-weight: 700; margin-bottom: 4px; }
+.emergency p { color: #5C5F69 !important; font-size: 14.5px !important; }
+.emergency .em-call { background: #1F2229 !important; color: #fff !important; border: 0 !important; border-radius: 12px !important; font-size: 15.5px !important; font-weight: 600 !important; padding: 13px 14px !important; }
+.emergency .em-call:nth-of-type(n+2) { background: #fff !important; color: #1F2229 !important; border: 1px solid #DADEE5 !important; }
+
+.onb-input + .onb-input { margin-top: -12px; }
+.onb-skip { display: block; width: 100%; margin-top: 10px; background: none; border: 0; color: #8A8F9A; font-size: 15px; padding: 10px; cursor: pointer; }

@@ -744,6 +744,20 @@
     if (reduceMotion || ms <= 0) { node.textContent = String(to); ring.setAttribute("stroke-dashoffset", String(circ * (1 - to / 100))); return; }
     requestAnimationFrame(step);
   }
+  // One plain sentence per score part, from the numbers (no jargon).
+  function plainPart(p, f) {
+    var r = function (x) { return Math.round(Number(x)); };
+    if (p.id === "change" && isFinite(f.resting_3d) && isFinite(f.usual_resting)) {
+      var d = r(f.resting_3d) - r(f.usual_resting);
+      return d > 0 ? r(f.resting_3d) + " beats a minute at rest lately, " + d + " more than your usual " + r(f.usual_resting)
+                   : "At rest you are at your usual " + r(f.usual_resting) + " beats a minute";
+    }
+    if (p.id === "level" && isFinite(f.resting_3d))
+      return r(f.resting_3d) + " at rest. Under 60 is ideal for most adults";
+    if (p.id === "dip" && isFinite(f.dip_pct))
+      return "Your heart slows " + r(f.dip_pct) + "% at night" + (isFinite(f.usual_dip_pct) ? " (usually " + r(f.usual_dip_pct) + "%)" : "") + ". More slowing means better rest";
+    return "";
+  }
   function checkinCard(ck, onDone) {
     var col = COL[ck.colour] || COL.no_verdict;
     var score = Math.max(0, Math.min(100, Math.round(Number(ck.score) || 0)));
@@ -779,7 +793,7 @@
       var row = el("div", "hc-part");
       var lab = el("div", "hc-pl");
       lab.appendChild(el("span", null, p.label));
-      lab.appendChild(el("b", null, Math.round(p.lost) ? "lost " + Math.round(p.lost) + " of " + Math.round(p.max) : "full " + Math.round(p.max) + " of " + Math.round(p.max)));
+      lab.appendChild(el("b", null, Math.round(p.lost) ? "lost " + Math.round(p.lost) + " pts" : "no points lost"));
       row.appendChild(lab);
       var bar = el("div", "hc-bar");
       var fill = el("i");
@@ -787,6 +801,8 @@
       bar.appendChild(fill);
       row.appendChild(bar);
       if (p.detail) row.title = String(p.detail);
+      var plain = plainPart(p, ck.features || {});
+      if (plain) row.appendChild(el("div", "hc-pd", plain));
       fills.push([fill, p.max ? Math.min(100, 100 * p.lost / p.max) : 0]);
       parts.appendChild(row);
     });
@@ -827,6 +843,7 @@
       busy = false;
       checkin = ck;
       if (checkin && checkin.person && userName()) checkin.person.name = userName();
+      if (checkin && emergencyContact()) checkin.emergency_contact = emergencyContact();
       var st = $("start");
       if (st) st.remove();
       newTurn();
@@ -1295,6 +1312,9 @@
 
   // ---------- premium onboarding (first run only; ?onboarding=1 to replay) ----------
   function personalise(t) { var n = userName(); return n ? String(t).replace(/\bTom\b/g, n) : String(t); }
+  function emergencyContact() {
+    try { var c = JSON.parse(localStorage.getItem("cx.contact") || "null"); return c && c.name && c.phone ? c : null; } catch (e) { return null; }
+  }
   function userName() { try { return localStorage.getItem("mo.name") || ""; } catch (e) { return ""; } }
   function runOnboarding(done) {
     var ov = el("div", "onb");
@@ -1304,6 +1324,7 @@
     ov.appendChild(stage); ov.appendChild(dots);
     var name = userName() || "";
     var time = "08:00";
+    var contact = emergencyContact();
     var steps = [
       function (box, next) {
         box.appendChild(el("p", "onb-brand", "Cardiaux"));
@@ -1312,7 +1333,7 @@
         box.appendChild(btn("onb-cta", "Get started", next));
       },
       function (box, next) {
-        box.appendChild(el("p", "onb-eyebrow", "1 of 3"));
+        box.appendChild(el("p", "onb-eyebrow", "1 of 4"));
         box.appendChild(el("h2", "onb-h2", "What should Cardiaux call you?"));
         var inp = el("input", "onb-input");
         inp.type = "text"; inp.maxLength = 30; inp.placeholder = "Your first name"; inp.value = name;
@@ -1328,7 +1349,28 @@
         setTimeout(function () { inp.focus(); }, 250);
       },
       function (box, next) {
-        box.appendChild(el("p", "onb-eyebrow", "2 of 3"));
+        box.appendChild(el("p", "onb-eyebrow", "2 of 4"));
+        box.appendChild(el("h2", "onb-h2", "Who should we call in an emergency?"));
+        box.appendChild(el("p", "onb-p", "If you ever describe chest pain or fainting, Cardiaux shows a button to call them, next to 15 and 112."));
+        var cn = el("input", "onb-input"); cn.type = "text"; cn.maxLength = 30; cn.placeholder = "Their first name"; cn.setAttribute("aria-label", "Emergency contact name");
+        var cr = el("input", "onb-input"); cr.type = "text"; cr.maxLength = 20; cr.placeholder = "Relation, e.g. partner"; cr.setAttribute("aria-label", "Relation");
+        var cp = el("input", "onb-input"); cp.type = "tel"; cp.maxLength = 20; cp.placeholder = "Phone number"; cp.setAttribute("aria-label", "Phone number"); cp.autocomplete = "tel";
+        var saved = emergencyContact();
+        if (saved) { cn.value = saved.name || ""; cr.value = saved.relation || ""; cp.value = saved.phone || ""; }
+        box.appendChild(cn); box.appendChild(cr); box.appendChild(cp);
+        box.appendChild(btn("onb-cta", "Continue", function () {
+          var n = cn.value.trim().replace(/[^\p{L}\p{M}' -]/gu, "").slice(0, 30);
+          var ph = cp.value.replace(/[^0-9+ ]/g, "").trim().slice(0, 20);
+          if (!n || ph.replace(/\D/g, "").length < 6) { (n ? cp : cn).focus(); (n ? cp : cn).classList.add("shake"); setTimeout(function () { cn.classList.remove("shake"); cp.classList.remove("shake"); }, 400); return; }
+          contact = { name: n, relation: cr.value.trim().replace(/[<>]/g, "").slice(0, 20) || "emergency contact", phone: ph };
+          next();
+        }));
+        var skip = btn("onb-skip", "Skip for now", function () { contact = null; next(); });
+        box.appendChild(skip);
+        setTimeout(function () { cn.focus(); }, 250);
+      },
+      function (box, next) {
+        box.appendChild(el("p", "onb-eyebrow", "3 of 4"));
         box.appendChild(el("h2", "onb-h2", "Nice to meet you, " + name + "."));
         box.appendChild(el("p", "onb-p", "Cardiaux uses three sources. You choose what it can read."));
         [["AirPods Pro", "Your heart rate, live", "Connected"],
@@ -1345,7 +1387,7 @@
         box.appendChild(btn("onb-cta", "Continue", next));
       },
       function (box, next) {
-        box.appendChild(el("p", "onb-eyebrow", "3 of 3"));
+        box.appendChild(el("p", "onb-eyebrow", "4 of 4"));
         box.appendChild(el("h2", "onb-h2", "When should Cardiaux check in?"));
         var chips = el("div", "onb-chips");
         ["07:00", "08:00", "09:00"].forEach(function (t) {
@@ -1374,7 +1416,7 @@
       for (var k = 0; k < steps.length; k++) dots.appendChild(el("i", k === i ? "on" : null));
     }
     function finish() {
-      try { localStorage.setItem("mo.name", name); localStorage.setItem("mo.time", time); sessionStorage.setItem("cx.onboarded", "1"); } catch (e) {}
+      try { localStorage.setItem("mo.name", name); if (contact) localStorage.setItem("cx.contact", JSON.stringify(contact)); else localStorage.removeItem("cx.contact"); localStorage.setItem("mo.time", time); sessionStorage.setItem("cx.onboarded", "1"); } catch (e) {}
       ov.classList.add("out");
       setTimeout(function () { ov.remove(); done(); }, 380);
     }
