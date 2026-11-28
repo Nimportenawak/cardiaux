@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.cardiaux.earbridge</string>
+<key>CFBundleName</key><string>EarBridge</string>
+<key>CFBundleExecutable</key><string>EarBridge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSMotionUsageDescription</key><string>EarBridge reads AirPods motion sensors to test heartbeat detection.</string>
+<key>EBCaptureDir</key><string>__CAPTURE_DIR__</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

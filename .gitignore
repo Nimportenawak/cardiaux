@@ -50,3 +50,4 @@ local_outputs/
 models/
 *.zip
 *.pdf
+earbridge/build/

@@ -12,6 +12,7 @@ class Settings:
     ai_key: str
     ai_model: str
     enable_cloud_ai: bool
+    ingest_token: str = ""
 
     @property
     def cloud_ai_configured(self) -> bool:
@@ -25,4 +26,5 @@ def get_settings() -> Settings:
         ai_key=os.environ.get("HACKATHON_AI_KEY", ""),
         ai_model=os.environ.get("HACKATHON_AI_MODEL", "claude-sonnet"),
         enable_cloud_ai=os.environ.get("ENABLE_CLOUD_AI", "false").lower() == "true",
+        ingest_token=os.environ.get("INGEST_TOKEN", ""),
     )
