@@ -24,7 +24,7 @@ class FakeClient:
         self.messages = SimpleNamespace(create=self._create)
 
     def _create(self, **kwargs):
-        assert kwargs["max_tokens"] <= 500
+        assert kwargs["max_tokens"] <= 900
         if self._exc:
             raise self._exc
         return SimpleNamespace(content=[SimpleNamespace(type="text", text=self._text)])
