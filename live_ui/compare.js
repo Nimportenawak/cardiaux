@@ -40,7 +40,7 @@
     var padL = 34, now = hist[hist.length - 1].t;
     function X(t) { return padL + (w - padL - 4) * (1 - (now - t) / SPAN_S); }
     function Y(v) { return 6 + (h - 20) * (1 - (v - lo) / (hi - lo)); }
-    ctx.font = '11px sans-serif'; ctx.fillStyle = '#8a98b0'; ctx.strokeStyle = '#222d3f'; ctx.textAlign = 'right';
+    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.fillStyle = '#8A8F9A'; ctx.strokeStyle = '#ECEEF2'; ctx.textAlign = 'right';
     [lo, (lo + hi) / 2, hi].forEach(function (v) {
       ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(w, Y(v)); ctx.stroke();
       ctx.fillText(Math.round(v), padL - 4, Y(v) + 4);
@@ -53,9 +53,9 @@
       });
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
     }
-    line('gm', '#ff5d6c', 2);
-    line('ap', '#4cc9f0', 2);
-    line('fu', '#f5d76e', 3);
+    line('gm', '#D64545', 1.5);
+    line('ap', '#1D9BF0', 1.5);
+    line('fu', '#2B2E36', 2);
   }
   window.addEventListener('resize', draw);
 })();

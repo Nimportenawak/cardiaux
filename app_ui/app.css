@@ -422,3 +422,22 @@ circle.hc-dot[opacity] { animation-name: hcHalo; }
 .onb-chip.sel { border-color: #1F2229; color: #1F2229; box-shadow: none; }
 .onb-promises li::before { content: "\2014"; color: #9AA1AD; font-weight: 400; }
 .onb-dots i.on { background: #1F2229; }
+
+/* conversations */
+.conv-btn { margin-right: auto; }
+.top { position: relative; }
+.top-title { position: absolute; left: 60px; right: 60px; top: 10px; line-height: 44px; text-align: center; font-weight: 600; font-size: 15px; color: #1f2128; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.conv-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--grey, #6b7280); margin: 14px 4px 6px; }
+.conv-row { display: flex !important; align-items: flex-start; gap: 12px; }
+.conv-dot { flex: none; width: 10px; height: 10px; border-radius: 99px; margin-top: 5px; background: #B8BDC8; }
+.conv-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.conv-p { font-size: 13px; color: var(--grey, #6b7280); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-cur { background: #F2F4F8; }
+
+/* v51: conversation rows: dot inline, one-line preview with ellipsis */
+.conv-row { display: grid !important; grid-template-columns: 10px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 12px 14px; }
+.conv-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: #C5CAD3; }
+.conv-txt { display: flex; flex-direction: column; min-width: 0; }
+.conv-txt > span:first-child { font-weight: 600; color: #1F2229; }
+.conv-p { display: block; color: #8A8F9A; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.conv-cur { outline: 1.5px solid #1F2229; }

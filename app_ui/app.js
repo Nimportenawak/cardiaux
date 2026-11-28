@@ -1078,7 +1078,7 @@
     $("app").setAttribute("data-status", "neutral");
     $("scroll").scrollTop = 0;
   }
-  function runScenario(it) {
+  function runScenarioRaw(it) {
     $("sheet").hidden = true;
     closeMenu();
     if (cu) { endCheckupUI(); cu = null; }
@@ -1090,21 +1090,98 @@
     $("thread").appendChild(box);
     startHeartCheck(b, it.id, it.say || null);
   }
+  // ---- Conversations: one DOM thread + state snapshot per id, kept in memory ----
+  var CONV_GROUPS = [
+    ["Needs attention", ["tom_red", "chest_pain", "fainting", "tachycardia", "heart_failure", "unsafe_ask"]],
+    ["All good", ["calm_green", "beta_blocker", "no_data"]]
+  ];
+  var CONV_COLOR = { tom_red: "#D64545", chest_pain: "#D64545", fainting: "#D64545", tachycardia: "#E3A008", heart_failure: "#E3A008", unsafe_ask: "#E3A008", calm_green: "#2E9E6B", beta_blocker: "#2E9E6B", no_data: "" };
+  var convs = {};        // id -> {nodes, st, ran, title}
+  var curConv = "today";
+  var scnCache = {};
+  function snapState() { return { history: history, checkin: checkin, curTurn: curTurn, lastUser: lastUser, lastRecord: lastRecord, lastAnswers: lastAnswers, actionsRow: actionsRow, status: $("app").getAttribute("data-status") }; }
+  function loadState(s) { history = s.history; checkin = s.checkin; curTurn = s.curTurn; lastUser = s.lastUser; lastRecord = s.lastRecord; lastAnswers = s.lastAnswers; actionsRow = s.actionsRow; $("app").setAttribute("data-status", s.status || "neutral"); }
+  function firstSentence(nodes) {
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      var n = nodes[i];
+      var m = n.nodeType === 1 && n.classList.contains("msg") && n.classList.contains("assistant") ? [n] : (n.querySelectorAll ? Array.prototype.slice.call(n.querySelectorAll(".msg.assistant")).reverse() : []);
+      for (var k = 0; k < m.length; k++) {
+        var t = (m[k].textContent || "").trim();
+        if (t && m[k].id !== "intro") { var s = t.match(/^.*?[.!?](\s|$)/); return (s ? s[0] : t).trim(); }
+      }
+    }
+    return "";
+  }
+  function stashCurrent() {
+    var c = convs[curConv] || (convs[curConv] = { ran: curConv === "today" });
+    c.nodes = Array.prototype.slice.call($("thread").childNodes);
+    c.st = snapState();
+    c.nodes.forEach(function (n) { $("thread").removeChild(n); });
+  }
+  function currentNodes() { return curConv && convs[curConv] && convs[curConv].nodes ? convs[curConv].nodes : Array.prototype.slice.call($("thread").childNodes); }
+  function setHeaderTitle(t) { var e = $("top-title"); e.hidden = !t; e.textContent = t || ""; }
+  function openConversation(id, it) {
+    $("sheet").hidden = true;
+    closeMenu();
+    if (id === curConv) { return; }
+    if (cu) { endCheckupUI(); cu = null; }
+    stashCurrent();
+    curConv = id;
+    var c = convs[id];
+    if (c && c.nodes) {
+      c.nodes.forEach(function (n) { $("thread").appendChild(n); });
+      loadState(c.st);
+      c.nodes = null;
+      setBusy(false);
+      $("scroll").scrollTop = $("scroll").scrollHeight;
+    } else {
+      c = convs[id] = { ran: true };
+      runScenarioRaw(it || { id: id });
+    }
+    setHeaderTitle(id === "today" ? "" : personalise((it && it.title) || (scnCache[id] && scnCache[id].title) || id));
+  }
+  function runScenario(it) { openConversation(it.id, it); }
+  function convRow(body, id, title, preview, color) {
+    var row = btn("idea-row scn-row conv-row" + (id === curConv ? " conv-cur" : ""), "", function () { openConversation(id, scnCache[id]); });
+    var d = el("span", "conv-dot"); if (color) d.style.background = color; row.appendChild(d);
+    var t = el("span", "conv-txt");
+    t.appendChild(el("span", "scn-t", personalise(title)));
+    if (preview) t.appendChild(el("span", "conv-p", personalise(preview)));
+    row.appendChild(t);
+    body.appendChild(row);
+  }
   function scenariosSheet() {
-    var body = openSheet("Demo scenarios");
+    var body = openSheet("Conversations");
     body.appendChild(el("p", "note", "Loading…"));
     api("/scenarios").then(function (r) {
       body.textContent = "";
       var items = r && Array.isArray(r.items) ? r.items : [];
-      if (!items.length) { body.appendChild(el("p", "note", "No scenarios available.")); return; }
-      items.forEach(function (it) {
-        var row = btn("idea-row scn-row", "", function () { runScenario(it); });
-        row.appendChild(el("span", "scn-t", personalise(it.title)));
-        if (it.what_it_shows) row.appendChild(el("span", "scn-d", personalise(it.what_it_shows)));
-        body.appendChild(row);
+      items.forEach(function (it) { scnCache[it.id] = it; });
+      var tn = currentNodes();
+      body.appendChild(el("div", "conv-h", "Today"));
+      var todayPrev = curConv === "today" ? firstSentence(tn) : (convs.today && convs.today.nodes ? firstSentence(convs.today.nodes) : "");
+      convRow(body, "today", "Today", todayPrev || "Your live conversation", "");
+      CONV_GROUPS.forEach(function (g) {
+        body.appendChild(el("div", "conv-h", g[0]));
+        g[1].forEach(function (id) {
+          var it = scnCache[id];
+          if (!it) return;
+          var c = convs[id];
+          var nodes = id === curConv ? tn : (c && c.nodes);
+          var prev = (nodes && firstSentence(nodes)) || it.what_it_shows || "";
+          convRow(body, id, it.title, prev, CONV_COLOR[id]);
+        });
       });
-    }).catch(function () { body.textContent = ""; body.appendChild(el("p", "note", "Couldn't load scenarios.")); });
+      if (!items.length) body.appendChild(el("p", "note", "No conversations available."));
+    }).catch(function () { body.textContent = ""; body.appendChild(el("p", "note", "Couldn't load conversations.")); });
   }
+  $("conv-btn").addEventListener("click", scenariosSheet);
+  var DEMO = false;
+  try {
+    if (new URLSearchParams(location.search).get("demo") === "1") sessionStorage.setItem("cardiaux_demo", "1");
+    DEMO = sessionStorage.getItem("cardiaux_demo") === "1";
+  } catch (e) { DEMO = /[?&]demo=1/.test(location.search); }
+  if (!DEMO) { $("conv-btn").hidden = true; $("conv-btn").style.display = "none"; $("menu-scenarios").hidden = true; $("menu-scenarios").style.display = "none"; }
   $("menu-scenarios").addEventListener("click", scenariosSheet);
   $("menu-memory").addEventListener("click", memorySheet);
   $("menu-activity").addEventListener("click", activitySheet);
