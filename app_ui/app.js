@@ -6,6 +6,8 @@
   var busy = false;      // one request at a time
   var live = { bpm: null, source: null };
   var liveTimer = null;
+  var curTurn = null;    // {root, body, chip, typing}
+  var lastUser = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -20,8 +22,26 @@
     return b;
   }
   function scrollDown() { var s = $("scroll"); s.scrollTop = s.scrollHeight; }
+  function nowTime() {
+    return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
 
-  // ---------- live stream + status line ----------
+  // static icon markup only (never server data)
+  var ICONS = {
+    history: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#6b6f79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l4-5 3 3 6-8"/></svg>',
+    airpods: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 21 4.2 13.2a4.7 4.7 0 0 1 6.6-6.7l1.2 1.2 1.2-1.2a4.7 4.7 0 0 1 6.6 6.7z" fill="#F26A21"/></svg>',
+    safety: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="#1F8A5B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5l6 2.3v4.7c0 3.6-2.5 6.3-6 8-3.5-1.7-6-4.4-6-8V4.8z"/><path d="M7.3 10l2 2 3.5-3.7"/></svg>',
+    claude: '<svg viewBox="0 0 20 20" width="15" height="15" fill="#D9774F"><path d="M10 2l1.6 5.4L17 9l-5.4 1.6L10 16l-1.6-5.4L3 9l5.4-1.6z"/></svg>',
+    link: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#9aa0ab" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8M11.5 8.5a3 3 0 0 0-4.2 0L5 10.8a3 3 0 0 0 4.2 4.2l.8-.8"/></svg>',
+    check: '<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.2l2.7 2.7L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function icon(name) {
+    var s = el("span", "ico");
+    s.innerHTML = ICONS[name] || "";
+    return s;
+  }
+
+  // ---------- live stream + status ----------
   var listeners = [];
   function setStatus(text, on) {
     $("pill-text").textContent = text;
@@ -38,9 +58,9 @@
       live.bpm = typeof f.bpm === "number" ? Math.round(f.bpm) : null;
       live.source = f.source === "airpods" || f.source === "garmin" ? f.source : null;
       if (live.bpm != null) {
-        setStatus("Watching your heart · " + live.bpm + " bpm from " + (SRC[live.source] || "live"), true);
+        setStatus(live.bpm + " bpm · " + (SRC[live.source] || "live"), true);
       } else {
-        setStatus("Watching your heart · hold still for a reading", false);
+        setStatus("Listening · hold still for a reading", false);
       }
       listeners.forEach(function (fn) { fn(); });
     });
@@ -64,61 +84,197 @@
       body: JSON.stringify(body)
     });
   }
+
+  // ---------- turn (connector + status chip) ----------
+  function host() { return curTurn ? curTurn.body : $("thread"); }
+
+  function setChip(state) {
+    $("app").setAttribute("data-status", state === "failed" ? "neutral" : state);
+    if (!curTurn) return;
+    var c = curTurn.chip;
+    c.textContent = "";
+    c.className = "chip-status " + state;
+    if (state === "todo") { c.appendChild(icon("check")); c.appendChild(el("span", null, "Todo")); }
+    else if (state === "progress") { c.appendChild(el("span", "spin")); c.appendChild(el("span", null, "In Progress")); }
+    else if (state === "done") {
+      c.appendChild(icon("check"));
+      c.appendChild(el("span", null, "Done"));
+      c.appendChild(el("span", "t", nowTime()));
+    } else { c.appendChild(el("span", null, "Couldn't finish")); }
+  }
+
+  function newTurn() {
+    if (curTurn) curTurn.root.classList.add("old");
+    var root = el("div", "turn");
+    var body = el("div", "turn-body");
+    var chip = el("div", "chip-status");
+    root.appendChild(body);
+    root.appendChild(chip);
+    $("thread").appendChild(root);
+    curTurn = { root: root, body: body, chip: chip, typing: null };
+    setChip("todo");
+    scrollDown();
+  }
+
   function setBusy(b, firstLine) {
     busy = b;
     $("send").disabled = b;
-    $("typing").hidden = !b;
     clearTimeout(liveTimer);
+    if (curTurn && curTurn.typing) { curTurn.typing.remove(); curTurn.typing = null; }
     if (b) {
-      $("live-line").textContent = firstLine || "Reading your last 30 days…";
-      liveTimer = setTimeout(function () { $("live-line").textContent = "Thinking…"; }, 1500);
+      setChip("progress");
+      var t = el("div", "typing");
+      var line = el("em", null, firstLine || "Reading your last 30 days…");
+      t.appendChild(line);
+      t.appendChild(el("i")); t.appendChild(el("i")); t.appendChild(el("i"));
+      host().appendChild(t);
+      if (curTurn) curTurn.typing = t;
+      liveTimer = setTimeout(function () { line.textContent = "Thinking…"; }, 1500);
       scrollDown();
     }
   }
 
   // ---------- messages ----------
-  function addRow(role) {
-    var row = el("div", "row-msg " + role);
-    $("thread").appendChild(row);
-    return row;
-  }
   function addMsg(role, text) {
-    var row = addRow(role);
     var m = el("div", "msg " + role, text);
-    row.appendChild(m);
+    host().appendChild(m);
     scrollDown();
+    return m;
+  }
+  function addUser(text) {
+    if (lastUser) lastUser.classList.remove("last");
+    lastUser = el("div", "bubble last", text);
+    $("thread").appendChild(lastUser);
+    newTurn();
+  }
+
+  // ---------- tool chips from steps ----------
+  function chipFor(s) {
+    var label = String(s.label || "");
+    var detail = String(s.detail || "");
+    function pick(t) {
+      if (/safety|rule/i.test(t)) return { name: "via safety rules", icon: "safety" };
+      if (/claude|model/i.test(t)) return { name: "via Claude", icon: "claude" };
+      if (/live|airpods|garmin/i.test(t)) {
+        var src = /garmin/i.test(detail + " " + label) ? "Garmin" : /airpods/i.test(detail + " " + label) ? "AirPods" : null;
+        return { name: src ? "via " + src : "via live heart rate", icon: "airpods" };
+      }
+      if (/history|30 days|30-day|baseline|read your/i.test(t)) return { name: "via your 30-day history", icon: "history" };
+      return null;
+    }
+    return pick(label) || pick(detail) || { name: "via " + (label.toLowerCase() || "step"), icon: "history" };
+  }
+
+  function toolsRow(steps) {
+    var order = [];
+    var map = {};
+    steps.forEach(function (s) {
+      var c = chipFor(s);
+      if (!map[c.name]) { map[c.name] = { icon: c.icon, items: [] }; order.push(c.name); }
+      map[c.name].items.push(s);
+    });
+    var row = el("div", "tools");
+    var detail = el("div", "tool-detail");
+    detail.hidden = true;
+    var openName = null;
+    var btns = {};
+    order.forEach(function (name) {
+      var b = el("button", "tool");
+      b.type = "button";
+      b.appendChild(icon(map[name].icon));
+      b.appendChild(el("span", null, name));
+      b.addEventListener("click", function () {
+        if (openName === name) { openName = null; detail.hidden = true; }
+        else {
+          openName = name;
+          detail.textContent = "";
+          map[name].items.forEach(function (s) {
+            var d = el("div");
+            d.appendChild(el("b", null, s.label || "Step"));
+            if (s.detail) d.appendChild(el("span", null, ": " + s.detail));
+            detail.appendChild(d);
+          });
+          detail.hidden = false;
+        }
+        order.forEach(function (n) { btns[n].classList.toggle("open", n === openName); btns[n].setAttribute("aria-expanded", String(n === openName)); });
+        scrollDown();
+      });
+      b.setAttribute("aria-expanded", "false");
+      btns[name] = b;
+      row.appendChild(b);
+    });
+    row.appendChild(detail);
     return row;
   }
 
-  function stepsBlock(steps) {
-    var wrap = el("div", "steps");
-    var list = el("ul", "step-list");
-    list.hidden = true;
-    var head = btn("steps-toggle", "How I got this", function () {
-      list.hidden = !list.hidden;
-      head.setAttribute("aria-expanded", String(!list.hidden));
-      head.classList.toggle("open", !list.hidden);
-    });
-    head.setAttribute("aria-expanded", "false");
-    steps.forEach(function (s) {
-      var li = el("li");
-      var detail = el("div", "step-detail", s.detail || "");
-      detail.hidden = true;
-      var b = btn("step", s.label || "Step", function () {
-        detail.hidden = !detail.hidden;
-        b.classList.toggle("open", !detail.hidden);
+  // ---------- 7-day sparkline card (only when data exists) ----------
+  function fromH7(h) {
+    if (!Array.isArray(h) || h.length < 7) return null;
+    var v = h.slice(-7).map(function (x) { return Number(x && x.resting_hr); });
+    return v.every(function (x) { return isFinite(x) && x > 0; }) ? v : null;
+  }
+  function findSeries(r) {
+    var f7 = fromH7(r.history_7d);
+    if (f7) return f7;
+    var found = null;
+    (r.cards || []).forEach(function (c) {
+      ["series", "last_7", "last7", "history_7", "resting_hr_7"].forEach(function (k) {
+        if (!found && Array.isArray(c[k]) && c[k].length >= 7) found = c[k];
       });
-      li.appendChild(b);
-      li.appendChild(detail);
-      list.appendChild(li);
     });
-    wrap.appendChild(head);
-    wrap.appendChild(list);
-    return wrap;
+    if (!found) {
+      (r.steps || []).forEach(function (s) {
+        if (found) return;
+        var m = /last 7[^:]*:\s*([0-9][0-9 ,\/.\-]*)/i.exec(String(s.detail || ""));
+        if (m) {
+          var a = m[1].split(/[\s,\/]+/).map(Number).filter(function (x) { return isFinite(x) && x > 0; });
+          if (a.length >= 7) found = a;
+        }
+      });
+    }
+    if (!found) return null;
+    var vals = found.slice(-7).map(Number);
+    return vals.every(function (x) { return isFinite(x); }) ? vals : null;
+  }
+  function sparkCard(vals) {
+    var card = el("div", "spark");
+    card.appendChild(el("div", "st", "Resting heart rate"));
+    card.appendChild(el("div", "ss", "last 7 days"));
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 120 56");
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var span = hi - lo || 1;
+    var pts = vals.map(function (v, i) {
+      return [6 + i * (108 / 6), 50 - ((v - lo) / span) * 42];
+    });
+    var line = document.createElementNS(NS, "polyline");
+    line.setAttribute("points", pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "));
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "#2B2E36");
+    line.setAttribute("stroke-width", "2");
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(line);
+    var last = pts[pts.length - 1];
+    var dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", last[0].toFixed(1));
+    dot.setAttribute("cy", last[1].toFixed(1));
+    dot.setAttribute("r", "4");
+    dot.setAttribute("fill", "#F26A21");
+    svg.appendChild(dot);
+    card.appendChild(svg);
+    card.appendChild(el("div", "sv", Math.round(vals[vals.length - 1]) + " bpm today"));
+    return card;
   }
 
   // ---------- cards ----------
-  function tag(text) { return el("span", "tag", text); }
+  function footLine(text) {
+    var f = el("div", "foot-line");
+    f.appendChild(icon("link"));
+    f.appendChild(el("span", null, text));
+    return f;
+  }
   function listOf(items) {
     var ul = el("ul");
     (Array.isArray(items) ? items : []).forEach(function (t) { ul.appendChild(el("li", null, t)); });
@@ -127,45 +283,39 @@
 
   function insightCard(c, withActions) {
     var card = el("div", "card insight sev-" + String(c.severity || "none").replace(/[^a-z_]/g, ""));
-    card.appendChild(tag(c.chip || "Simulated fixture"));
     card.appendChild(el("h3", null, c.title || c.headline));
-    if (c.detail) card.appendChild(el("p", "detail", c.detail));
+    if (c.detail) card.appendChild(el("p", "snip", c.detail));
     var why = null;
     if (c.why_now) { why = el("div", "why", c.why_now); why.hidden = true; }
-    var toggleWhy = function () { why.hidden = !why.hidden; };
-    if (withActions) {
-      var row = el("div", "row");
-      row.appendChild(btn("btn", "Start 60-second check-up", startCheckup));
-      if (why) row.appendChild(btn("link", "Why now?", toggleWhy));
-      card.appendChild(row);
-    } else if (why) {
-      card.appendChild(btn("link", "Why now?", toggleWhy));
-    }
+    var acts = el("div", "acts");
+    if (withActions) acts.appendChild(btn("btn", "Start 60-second check-up", startCheckup));
+    if (why) acts.appendChild(btn("link", "Why now?", function () { why.hidden = !why.hidden; }));
+    if (acts.childNodes.length) card.appendChild(acts);
     if (why) card.appendChild(why);
+    card.appendChild(footLine("your 30-day history"));
     return card;
   }
 
   function adviceCard(c) {
     var card = el("div", "card advice");
-    card.appendChild(tag("Everyday advice"));
     card.appendChild(el("h3", null, c.title));
     card.appendChild(listOf(c.items));
+    card.appendChild(footLine("everyday advice"));
     return card;
   }
 
   function quietCard(c) {
     var card = el("div", "card quiet");
-    card.appendChild(tag("Chose not to say"));
     card.appendChild(el("h3", null, c.title));
     card.appendChild(listOf(c.items));
+    card.appendChild(footLine("stayed quiet on"));
     return card;
   }
 
-  function appointmentCard(c, row) {
+  function appointmentCard(c) {
     var card = el("div", "card appt sev-" + (c.urgency === "urgent" ? "urgent" : "see_doctor"));
-    card.appendChild(tag(c.urgency ? "Urgency: " + c.urgency : "Appointment"));
     card.appendChild(el("h3", null, c.title || "Talk to a doctor"));
-    if (c.reason) card.appendChild(el("p", "detail", c.reason));
+    if (c.reason) card.appendChild(el("p", "snip", c.reason));
     card.appendChild(el("p", "ask", "Pick a time. I won't book anything until you approve."));
     var slots = el("div", "slots");
     var chosen = null;
@@ -182,14 +332,14 @@
       if (i === 0) { chosen = String(s); b.classList.add("sel"); b.setAttribute("aria-pressed", "true"); }
     });
     card.appendChild(slots);
-    var actions = el("div", "row");
+    var actions = el("div", "acts");
     var approve = btn("btn", "Approve booking");
     var later = btn("ghost", "Not now");
     function lock() { approve.disabled = true; later.disabled = true; chips.forEach(function (x) { x.disabled = true; }); }
     approve.addEventListener("click", function () {
       if (busy || !chosen || !c.action_id) return;
       lock();
-      approveBooking(c, chosen, card, [approve, later].concat(chips));
+      approveBooking(c, chosen, [approve, later].concat(chips));
     });
     later.addEventListener("click", function () {
       if (busy) return;
@@ -200,16 +350,15 @@
     actions.appendChild(approve);
     actions.appendChild(later);
     card.appendChild(actions);
-    card.appendChild(el("p", "note", c.note || "Demo: no real booking"));
+    card.appendChild(footLine(c.note || "demo booking"));
     return card;
   }
 
   function confirmCard(slot, r) {
     var card = el("div", "card confirm");
-    card.appendChild(tag("Booked"));
     card.appendChild(el("h3", null, "You're booked for " + slot));
     card.appendChild(el("div", "code", r.confirmation || ""));
-    card.appendChild(el("p", "note", r.note || "Demo only, no real appointment"));
+    card.appendChild(footLine(r.note || "demo booking"));
     return card;
   }
 
@@ -222,73 +371,94 @@
       default: return null;
     }
   }
-  function addCards(cards) {
-    (cards || []).forEach(function (c) {
-      var n = renderCard(c);
-      if (n) { var w = addRow("assistant"); w.classList.add("wide"); w.appendChild(n); }
-    });
-    scrollDown();
+  function cardsRow(nodes) {
+    if (!nodes.length) return null;
+    var row = el("div", "cards" + (nodes.length === 1 ? " single" : ""));
+    nodes.forEach(function (n) { row.appendChild(n); });
+    return row;
   }
 
   // ---------- actions ----------
-  function approveBooking(c, slot, card, controls) {
+  function approveBooking(c, slot, controls) {
     setBusy(true, "Booking your slot…");
     postJson("/agent/book", { action_id: String(c.action_id), slot: slot, reason: String(c.reason || "") })
       .then(function (r) {
         setBusy(false);
         if (!r || !r.ok) throw new Error("not ok");
-        var w = addRow("assistant"); w.classList.add("wide");
-        w.appendChild(confirmCard(slot, r));
+        setChip("done");
+        var row = cardsRow([confirmCard(slot, r)]);
+        host().appendChild(row);
         scrollDown();
       }).catch(function () {
         setBusy(false);
+        setChip("failed");
         controls.forEach(function (x) { x.disabled = false; });
         addMsg("err", "Couldn't book that slot. Please try again.");
       });
   }
 
+  function renderReply(r) {
+    var h = host();
+    if (r.steps && r.steps.length) h.appendChild(toolsRow(r.steps));
+    var reply = typeof r.reply === "string" ? r.reply : "";
+    if (reply) {
+      history.push({ role: "assistant", content: reply.slice(0, 2000) });
+      h.appendChild(el("div", "msg assistant", reply));
+    }
+    var series = findSeries(r);
+    if (series) h.appendChild(sparkCard(series));
+    var nodes = [];
+    (r.cards || []).forEach(function (c) { var n = renderCard(c); if (n) nodes.push(n); });
+    var row = cardsRow(nodes);
+    if (row) h.appendChild(row);
+  }
+
   function sendToAgent(checkup) {
-    if (busy) return;
-    setBusy(true);
-    postJson("/agent/chat", { messages: history.slice(-20), checkup: checkup || null })
-      .then(function (r) {
-        setBusy(false);
-        var reply = r && typeof r.reply === "string" ? r.reply : "";
-        if (reply) {
-          history.push({ role: "assistant", content: reply.slice(0, 2000) });
-          var row = addMsg("assistant", reply);
-          if (r.steps && r.steps.length) row.appendChild(stepsBlock(r.steps));
-        }
-        addCards(r && r.cards);
-        loadIdeas();
-      }).catch(function () {
-        setBusy(false);
-        addMsg("err", "I couldn't reach the assistant just now. Please try again.");
-      });
+    busy = true;
+    $("send").disabled = true;
+    // brief Todo state before the request goes out
+    setTimeout(function () {
+      setBusy(true);
+      postJson("/agent/chat", { messages: history.slice(-20), checkup: checkup || null })
+        .then(function (r) {
+          setBusy(false);
+          renderReply(r || {});
+          setChip("done");
+          scrollDown();
+        }).catch(function () {
+          setBusy(false);
+          setChip("failed");
+          addMsg("err", "I couldn't reach the assistant just now. Please try again.");
+        });
+    }, 350);
   }
 
   function say(text) {
     text = String(text || "").trim().slice(0, 2000);
     if (!text || busy) return;
     history.push({ role: "user", content: text });
-    addMsg("user", text);
+    addUser(text);
     sendToAgent(null);
   }
 
-  // ---------- ideas ----------
-  function loadIdeas() {
+  // ---------- ideas sheet ----------
+  function ideasSheet() {
+    if (busy) return;
+    var body = openSheet("Ideas");
+    body.appendChild(el("p", "note", "Loading…"));
     api("/agent/ideas").then(function (r) {
-      var box = $("ideas");
-      box.textContent = "";
-      (r && Array.isArray(r.items) ? r.items : []).slice(0, 4).forEach(function (it) {
-        var b = btn("idea", it.title, function () {
+      body.textContent = "";
+      var items = r && Array.isArray(r.items) ? r.items : [];
+      if (!items.length) { body.appendChild(el("p", "note", "No ideas right now.")); return; }
+      items.slice(0, 6).forEach(function (it) {
+        body.appendChild(btn("idea-row", it.title, function () {
+          $("sheet").hidden = true;
           if (busy) return;
           if (/60-second|check-up/i.test(String(it.title))) { startCheckup(); return; }
           say(it.prompt || it.title);
-        });
-        box.appendChild(b);
+        }));
       });
-    }).catch(function () { /* ideas are optional */ });
+    }).catch(function () { body.textContent = ""; body.appendChild(el("p", "note", "Couldn't load ideas.")); });
   }
 
   // ---------- check-up ----------
@@ -308,6 +478,8 @@
   function startCheckup() {
     if (busy || cu) return;
     var T = 60;
+    $("sheet").hidden = true;
+    closeMenu();
     cu = { left: T, readings: [], sources: [], timer: null };
     $("checkup").hidden = false;
     $("ring-fg").style.strokeDashoffset = "0";
@@ -339,7 +511,7 @@
     var src = gar * 2 > r.sources.length ? "garmin" : "airpods";
     var result = { bpm: median(r.readings), source: src, seconds: T, samples: r.readings.length };
     history.push({ role: "user", content: "I just did my 60-second check-up." });
-    addMsg("user", "I just did my 60-second check-up. (" + result.bpm + " bpm, " + SRC[src] + ")");
+    addUser("I just did my 60-second check-up. (" + result.bpm + " bpm, " + SRC[src] + ")");
     sendToAgent(result);
   }
   $("cu-cancel").addEventListener("click", function () { endCheckupUI(); cu = null; });
@@ -408,6 +580,8 @@
   }
   $("menu-memory").addEventListener("click", memorySheet);
   $("menu-activity").addEventListener("click", activitySheet);
+  $("menu-checkup").addEventListener("click", startCheckup);
+  $("cmd-btn").addEventListener("click", ideasSheet);
 
   // ---------- wiring ----------
   $("composer").addEventListener("submit", function (e) {
@@ -423,25 +597,29 @@
   }
 
   function loadNudge() {
+    var t = $("thread");
     api("/agent/nudge").then(function (n) {
       if (n && n.speak) {
-        var row = addRow("assistant");
-        row.classList.add("wide");
         if (n.message) {
-          row.appendChild(el("div", "msg assistant", n.message));
+          t.appendChild(el("div", "msg assistant", n.message));
           history.push({ role: "assistant", content: String(n.message).slice(0, 2000) });
         }
-        if (n.card) row.appendChild(insightCard(n.card, true));
+        var sv = fromH7(n.history_7d);
+        if (sv) t.appendChild(sparkCard(sv));
+        if (n.card) t.appendChild(cardsRow([insightCard(n.card, true)]));
       } else {
-        addMsg("assistant", greeting() + ". I'm Pulse. Your heart looks within your usual range, so I'll stay quiet unless that changes. Ask me anything.");
+        t.appendChild(el("div", "msg assistant", greeting() + ". Your heart looks within your usual range, so I'll stay quiet unless that changes. Ask me anything."));
       }
       scrollDown();
     }).catch(function () {
-      addMsg("assistant", greeting() + ". I'm Pulse. I couldn't load today's check just now, but you can still message me.");
+      t.appendChild(el("div", "msg assistant", greeting() + ". I couldn't load today's check just now, but you can still message me."));
     });
   }
 
+  var stamp = $("stamp");
+  stamp.appendChild(el("b", null, "Today"));
+  stamp.appendChild(document.createTextNode(" " + nowTime()));
+
   startStream();
   loadNudge();
-  loadIdeas();
 })();

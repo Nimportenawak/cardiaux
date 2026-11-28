@@ -3,46 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F3EDE4">
-<title>Pulse · Your heart, heard.</title>
-<link rel="stylesheet" href="app.css?v=5">
+<meta name="theme-color" content="#F7F8FA">
+<title>Pulse · Your heart companion</title>
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
-<div class="app" id="app">
+<div class="app" id="app" data-status="neutral">
+  <div class="tint" aria-hidden="true"></div>
   <header class="top">
-    <div class="avatar" aria-hidden="true">
-      <svg viewBox="0 0 48 48" width="44" height="44">
-        <circle cx="24" cy="24" r="24" fill="#F6DCCB"/>
-        <path d="M10 26a14 14 0 0 1 28 0" fill="none" stroke="#1F6F6B" stroke-width="3" stroke-linecap="round"/>
-        <rect x="6.5" y="24" width="6" height="11" rx="3" fill="#1F6F6B"/>
-        <rect x="35.5" y="24" width="6" height="11" rx="3" fill="#1F6F6B"/>
-        <path d="M24 38.5 15.6 30a5.2 5.2 0 0 1 7.4-7.3l1 1 1-1a5.2 5.2 0 0 1 7.4 7.3z" fill="#C2410C"/>
-      </svg>
-    </div>
-    <div class="who">
-      <div class="name">Pulse</div>
-      <div class="status" id="pill" aria-live="polite"><span class="dot"></span><span id="pill-text">Connecting…</span></div>
-    </div>
     <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg>
     </button>
     <div class="menu" id="menu" hidden>
       <button type="button" id="menu-memory">What Pulse remembers</button>
       <button type="button" id="menu-activity">Activity</button>
+      <button type="button" id="menu-checkup">Start 60-second check-up</button>
     </div>
   </header>
 
   <main class="scroll" id="scroll">
-    <div id="thread" class="thread" aria-live="polite"></div>
-    <div id="typing" class="typing" hidden><em class="live-line" id="live-line">Thinking…</em><i></i><i></i><i></i></div>
+    <div id="thread" class="thread" aria-live="polite">
+      <div class="stamp" id="stamp"></div>
+      <div class="pill" id="pill" aria-live="polite">
+        <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 21 4.2 13.2a4.7 4.7 0 0 1 6.6-6.7l1.2 1.2 1.2-1.2a4.7 4.7 0 0 1 6.6 6.7z" fill="#F26A21"/></svg>
+        <span id="pill-text">Connecting…</span>
+      </div>
+      <div class="msg assistant intro">
+        <p class="intro-h">Hey, I am Pulse.</p>
+        <p class="intro-d">Your heart companion. I watch your heart rate from your AirPods and watch, and speak up only when your own history says it is worth it.</p>
+      </div>
+    </div>
   </main>
 
   <div class="dock">
-    <div class="ideas" id="ideas" aria-label="Ideas"></div>
     <form class="composer" id="composer" autocomplete="off">
-      <input id="input" type="text" maxlength="2000" placeholder="Message Pulse…" aria-label="Message">
+      <button type="button" class="cmd" id="cmd-btn" aria-label="Ideas">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h6v6H9zM9 9V6.5A2.5 2.5 0 1 0 6.5 9H9zm6 0V6.5A2.5 2.5 0 1 1 17.5 9H15zM9 15v2.5A2.5 2.5 0 1 1 6.5 15H9zm6 0v2.5a2.5 2.5 0 1 0 2.5-2.5H15z"/></svg>
+      </button>
+      <input id="input" type="text" maxlength="2000" placeholder="Aa.." aria-label="Message">
       <button type="submit" class="send" id="send" aria-label="Send">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11.5 21 3l-7.5 18-2.5-7.5z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
       </button>
     </form>
     <p class="foot">Experimental wellness prototype, not a medical device. It never diagnoses. In an emergency call 15 or 112.</p>
@@ -76,6 +76,6 @@
     <button type="button" class="ghost" id="cu-cancel">Cancel</button>
   </div>
 </div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
