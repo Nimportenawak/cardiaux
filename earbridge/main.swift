@@ -1,7 +1,115 @@
 import Foundation
 import CoreMotion
 
-// EarBridge feasibility tool: record 60 s of AirPods motion to CSV, report measured Hz.
+// EarBridge: --capture (default) records 60 s of AirPods motion to CSV;
+// --stream --url <base> --token <token> posts live samples to the backend.
+let args = CommandLine.arguments
+func argValue(_ name: String) -> String? {
+    guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+    return args[i + 1]
+}
+setvbuf(stdout, nil, _IOLBF, 0)
+
+if args.contains("--stream") {
+    runStream()
+}
+
+func runStream() -> Never {
+    guard let base = argValue("--url"), let token = argValue("--token") else {
+        print("ERROR: --stream needs --url <base url> --token <token>")
+        exit(64)
+    }
+    let baseURL = base.hasSuffix("/") ? String(base.dropLast()) : base
+    let bootTime = Date().timeIntervalSince1970 - ProcessInfo.processInfo.systemUptime
+    let cfg = URLSessionConfiguration.ephemeral
+    cfg.timeoutIntervalForRequest = 3
+    cfg.timeoutIntervalForResource = 3
+    let session = URLSession(configuration: cfg)
+
+    func makeRequest(_ path: String, _ body: [String: Any]) -> URLRequest? {
+        guard let url = URL(string: baseURL + path),
+              let data = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 3)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = data
+        return req
+    }
+
+    // All state below is touched on the main queue only.
+    var samples: [[String: Double]] = []
+    var dropped = 0
+    var inFlight = false
+    var sent = 0, failed = 0, lastStatus = 0, received = 0, receivedAtLastLine = 0
+    var firstSample = false
+
+    func postStatus(_ connected: Bool) {
+        guard let req = makeRequest("/ingest/status", ["device": "airpods-pro-2", "connected": connected]) else { return }
+        session.dataTask(with: req) { _, _, _ in }.resume()
+    }
+
+    final class StreamDelegate: NSObject, CMHeadphoneMotionManagerDelegate {
+        let onChange: (Bool) -> Void
+        init(_ f: @escaping (Bool) -> Void) { onChange = f }
+        func headphoneMotionManagerDidConnect(_ m: CMHeadphoneMotionManager) { print("AirPods CONNECTED"); onChange(true) }
+        func headphoneMotionManagerDidDisconnect(_ m: CMHeadphoneMotionManager) { print("AirPods DISCONNECTED"); onChange(false) }
+    }
+    let mgr = CMHeadphoneMotionManager()
+    let delegate = StreamDelegate { postStatus($0) }
+    mgr.delegate = delegate
+    guard mgr.isDeviceMotionAvailable else {
+        print("ERROR: headphone device motion not available on this Mac/OS.")
+        exit(2)
+    }
+    print("Streaming to \(baseURL). Allow the Motion permission prompt if shown.")
+
+    mgr.startDeviceMotionUpdates(to: OperationQueue.main) { motion, error in
+        if let error = error { print("ERROR: \(error.localizedDescription)"); return }
+        guard let m = motion else { return }
+        if !firstSample { firstSample = true; print("First sample received."); postStatus(true) }
+        received += 1
+        let a = m.userAcceleration, r = m.rotationRate, q = m.attitude.quaternion
+        samples.append(["t": bootTime + m.timestamp, "ax": a.x, "ay": a.y, "az": a.z,
+                        "rx": r.x, "ry": r.y, "rz": r.z,
+                        "qx": q.x, "qy": q.y, "qz": q.z, "qw": q.w])
+        if samples.count > 500 { samples.removeFirst(samples.count - 500); dropped += 1 }
+    }
+
+    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        guard !inFlight, !samples.isEmpty else { return }
+        let n = min(samples.count, 500)
+        let batch = Array(samples.prefix(n))
+        let dropped0 = dropped
+        guard let req = makeRequest("/ingest/motion", ["device": "airpods-pro-2", "samples": batch]) else { return }
+        inFlight = true
+        session.dataTask(with: req) { _, resp, _ in
+            DispatchQueue.main.async {
+                inFlight = false
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                lastStatus = code
+                if code == 200 {
+                    sent += n
+                    let lost = min(n, max(0, dropped - dropped0))
+                    samples.removeFirst(min(samples.count, n - lost))
+                } else {
+                    failed += 1  // keep buffer; retry on the next tick
+                }
+            }
+        }.resume()
+    }
+
+    Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+        let hz = received - receivedAtLastLine
+        receivedAtLastLine = received
+        if !firstSample { print("Waiting for AirPods motion data... sent=\(sent) failed=\(failed) last_http=\(lastStatus)"); return }
+        print("rate=\(hz) Hz sent=\(sent) failed=\(failed) last_http=\(lastStatus)")
+    }
+    RunLoop.main.run()
+    exit(0)
+}
+
+// --- capture mode ---
 let duration: TimeInterval = 60
 let captureDir = (Bundle.main.object(forInfoDictionaryKey: "EBCaptureDir") as? String)
     ?? FileManager.default.currentDirectoryPath + "/captures"
@@ -11,9 +119,8 @@ let fmt = DateFormatter(); fmt.dateFormat = "yyyyMMdd_HHmmss"
 let path = "\(captureDir)/airpods_\(fmt.string(from: Date())).csv"
 FileManager.default.createFile(atPath: path, contents: nil)
 let fh = FileHandle(forWritingAtPath: path)!
-fh.write("t,ax,ay,az,rx,ry,rz,qx,qy,qz,qw\n".data(using: .utf8)!)
+fh.write("t,ax,ay,az,rx,ry,rz,qx,qy,qz,qw,loc\n".data(using: .utf8)!)
 
-setvbuf(stdout, nil, _IOLBF, 0)
 func say(_ s: String) { print(s) }
 
 final class Delegate: NSObject, CMHeadphoneMotionManagerDelegate {
@@ -52,7 +159,7 @@ mgr.startDeviceMotionUpdates(to: OperationQueue.main) { motion, error in
     lastT = t
     count += 1
     let a = m.userAcceleration, r = m.rotationRate, q = m.attitude.quaternion
-    buf += "\(t),\(a.x),\(a.y),\(a.z),\(r.x),\(r.y),\(r.z),\(q.x),\(q.y),\(q.z),\(q.w)\n"
+    buf += "\(t),\(a.x),\(a.y),\(a.z),\(r.x),\(r.y),\(r.z),\(q.x),\(q.y),\(q.z),\(q.w),\(m.sensorLocation.rawValue)\n"
     if count % 200 == 0 { fh.write(buf.data(using: .utf8)!); buf = "" }
 }
 

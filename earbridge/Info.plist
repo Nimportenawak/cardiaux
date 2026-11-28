@@ -10,4 +10,5 @@
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSMotionUsageDescription</key><string>EarBridge reads AirPods motion sensors to test heartbeat detection.</string>
 <key>EBCaptureDir</key><string>__CAPTURE_DIR__</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>

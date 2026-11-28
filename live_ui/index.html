@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirPods Pro 2 Live</title>
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <h1>AirPods Pro 2 <span>Live motion</span></h1>
+    <p>Head motion from the AirPods sensors. Heart rate comes from the Garmin, not the AirPods.</p>
+  </div>
+  <div id="badge" class="badge off"><i></i><b id="badgeText">Disconnected</b></div>
+</header>
+
+<main class="grid">
+  <section class="card head-card">
+    <h2>Head orientation</h2>
+    <div class="scene"><div id="head" class="head"></div></div>
+    <dl class="angles">
+      <div><dt>Pitch</dt><dd id="pitch">-</dd></div>
+      <div><dt>Roll</dt><dd id="roll">-</dd></div>
+      <div><dt>Yaw</dt><dd id="yaw">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="card chart-card">
+    <h2>Acceleration magnitude <small>last 30 s, in g</small></h2>
+    <canvas id="chart" width="1200" height="420"></canvas>
+  </section>
+
+  <section class="card stats">
+    <div class="stat"><span class="lbl">Sample rate</span><span class="big" id="rate">-</span><span class="unit">Hz</span></div>
+    <div class="stat"><span class="lbl">Activity</span><span class="big" id="activity">-</span><span class="unit">g RMS</span></div>
+    <div class="stat"><span class="lbl">State</span><span class="big" id="state">-</span><span class="unit" id="stateNote">&nbsp;</span></div>
+    <div class="stat"><span class="lbl">Still for</span><span class="big" id="still">--:--</span><span class="unit">mm:ss</span></div>
+  </section>
+
+  <section class="card hr-card">
+    <h2>Heart rate <small>from the Garmin, not the AirPods</small></h2>
+    <div class="hr-val"><span class="big" id="hrBpm">--</span><span class="unit">bpm</span></div>
+    <p class="hr-src" id="hrSrc">No heart rate yet</p>
+    <form id="hrForm" autocomplete="off">
+      <input id="hrInput" type="number" min="30" max="220" step="1" inputmode="numeric" placeholder="Type Garmin bpm" aria-label="Heart rate in bpm">
+      <button type="submit">Send</button>
+    </form>
+    <p class="msg" id="hrMsg" role="status"></p>
+  </section>
+</main>
+<script src="live.js"></script>
+</body>
+</html>

@@ -1,7 +1,16 @@
-from fastapi import FastAPI
+from pathlib import Path
 
-from backend.routes import health, insights
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from backend.routes import health, insights, live
 
 app = FastAPI(title="cardiaux", version="0.1.0")
 app.include_router(health.router)
 app.include_router(insights.router)
+app.include_router(live.router)
+
+# Router first so /live/stream and /live/hr win over the static mount.
+_live_ui = Path(__file__).resolve().parent.parent / "live_ui"
+if _live_ui.is_dir():
+    app.mount("/live", StaticFiles(directory=_live_ui, html=True), name="live_ui")

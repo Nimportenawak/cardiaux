@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Local live demo: backend on :8000, then EarBridge streams AirPods motion to it.
+# Usage: scripts/run_live_local.sh   (open http://127.0.0.1:8000/live/)
+cd "$(dirname "$0")/.."
+PY=${PY:-/Users/hugobefort/dev/hackathon_alan/.venv/bin}
+export INGEST_TOKEN=${INGEST_TOKEN:-localtest}
+"$PY/uvicorn" backend.main:app --port 8000 &
+API=$!
+sleep 3
+open -n --stdout /tmp/earbridge.log --stderr /tmp/earbridge.log earbridge/build/EarBridge.app \
+  --args --stream --url http://127.0.0.1:8000 --token "$INGEST_TOKEN"
+echo "Dashboard: http://127.0.0.1:8000/live/   Bridge log: /tmp/earbridge.log"
+trap 'kill $API; pkill -f EarBridge.app/Contents/MacOS/EarBridge' INT TERM EXIT
+wait $API
