@@ -38,7 +38,7 @@ Calls use `max_tokens=500`, a 15 s timeout and one retry, once per request.
 
 Built from the `Dockerfile`; the app listens on `$PORT` and exposes `/health`.
 
-- Public URL: _not deployed yet_
+- Public URL: https://http-zce33bc63-z513d365a-gtw.z3bfa4a28.rustrocks.me (Qovery project `team-cardiaux`, environment `production`, service `cardiaux-api`, auto-deploys from `main`)
 - PR preview URL: _not created yet_
 
 ## Data rules
