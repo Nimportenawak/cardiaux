@@ -7,7 +7,7 @@ Read this with `AGENTS.md`. No secrets here: values live in `.env` (git-ignored)
 - Env vars: `HACKATHON_AI_BASE_URL`, `HACKATHON_AI_KEY` (app runtime), `HACKATHON_AI_CODING_KEY` (key for coding agents/tools, not used by the app).
 - Local values are in `.env` at the repo root. If it is missing, ask the human for the values and recreate it from `.env.example`.
 - In Qovery set `HACKATHON_AI_KEY` as a secret.
-- The app calls Claude through the Anthropic SDK against the gateway, not `boto3`. Default model `claude-sonnet`, `max_tokens=500`, 15 s timeout, one retry.
+- The app calls Claude through the Anthropic SDK against the gateway, not `boto3`. Default model `claude-sonnet`, `max_tokens=900`, 15 s timeout, one retry.
 
 ## Deploy
 - Qovery public URL: see `README.md` (Deployment section).

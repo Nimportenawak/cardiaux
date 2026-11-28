@@ -32,7 +32,7 @@ Copy `.env.example` to `.env` (never commit it). Variable names:
 | `ENABLE_CLOUD_AI` | `true` to call the gateway |
 
 Claude is called through the Anthropic SDK against the hackathon gateway, not through `boto3`.
-Calls use `max_tokens=500`, a 15 s timeout and one retry, once per request.
+Calls use `max_tokens=900`, a 15 s timeout and one retry, once per request.
 
 ## Deployment (Qovery on AWS)
 

@@ -13,7 +13,7 @@ from backend.schemas import Evidence, InsightReport, InsightResponse
 
 log = logging.getLogger("cardiaux.claude")
 
-MAX_TOKENS = 500
+MAX_TOKENS = 900
 TIMEOUT_S = 15.0
 
 SYSTEM_PROMPT = """You explain measurements from an experimental wellness monitoring prototype.
@@ -22,7 +22,7 @@ Preserve source_mode, uncertainty and the time range. Do not diagnose, assign me
 infer causes, recommend medication changes, or claim a normal reading excludes disease.
 Distinguish observation from possible explanation. Do not invent numbers or confidence.
 If a measurement is missing or invalid, say it is inconclusive.
-Give concise, proportionate next steps. If severe symptoms are mentioned, direct the person
+Be brief: summary under 40 words, at most 3 short items per list. Give proportionate next steps. If severe symptoms are mentioned, direct the person
 to urgent or emergency care regardless of wearable readings.
 Return ONLY a JSON object with exactly these keys: summary (string), observations (list of
 strings), possible_explanations (list of strings), recommended_next_steps (list of strings),
