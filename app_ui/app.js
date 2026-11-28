@@ -511,7 +511,7 @@
     return row;
   }
 
-  // ---------- v30: Mo cards (questions, plan, record) ----------
+  // ---------- v30: Cardiaux cards (questions, plan, record) ----------
   function recordBody(text, label) {
     var d = el("details", "rec-d");
     d.appendChild(el("summary", null, label || "Your record for the doctor"));
@@ -632,7 +632,7 @@
     if (!checkin) return;
     if (!actionsRow) {
       actionsRow = el("div", "actions-row");
-      var defs = [["Answer Mo's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
+      var defs = [["Answer Cardiaux's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
       if (checkin.colour === "red" || checkin.should_book) defs.unshift(["Book a doctor", "book"]);
       defs.forEach(function (d) {
         actionsRow.appendChild(btn("ghost act-btn" + (d[1] === "book" ? " primary" : ""), d[0], function () { sendIntent(d[1], d[0]); }));
@@ -653,34 +653,63 @@
     return n;
   }
   function chart24(ck) {
-    var pts = (ck.last24h || []).filter(function (p) { return p && isFinite(Number(p.hr)); });
-    var W = 320, H = 118, L = 28, R = 8, T = 8, B = 20;
+    // Style after the reference: dark panel, smooth glowing line, fading fill, dotted grid,
+    // monospaced axis on the right, a dot on the latest value.
+    var raw = (ck.last24h || []).filter(function (p) { return p && isFinite(Number(p.hr)); });
+    var W = 340, H = 150, L = 10, R = 34, T = 12, B = 22;
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("class", "hc-svg");
-    if (pts.length < 2) return svg;
+    svg.setAttribute("class", "hc-svg hc-light");
+    if (raw.length < 2) return svg;
     var f = ck.features || {};
-    var vals = pts.map(function (p) { return Number(p.hr); });
-    var ref = isFinite(f.usual_resting) ? [Number(f.usual_resting)] : [];
-    var lo = Math.min.apply(null, vals.concat(ref)) - 4, hi = Math.max.apply(null, vals.concat(ref)) + 4;
-    function X(i) { return L + i * ((W - L - R) / (pts.length - 1)); }
-    function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
-    [lo + 4, hi - 4].forEach(function (v) {
-      svgEl(svg, "line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#EEF0F4" });
-      svgEl(svg, "text", { x: L - 4, y: Y(v) + 4, "text-anchor": "end", class: "bc-axis" }, String(Math.round(v)));
+    // light 3-point smoothing so the curve reads as a trend, not noise
+    var vals = raw.map(function (p, i) {
+      var a = raw[Math.max(0, i - 1)].hr, b = raw[i].hr, c = raw[Math.min(raw.length - 1, i + 1)].hr;
+      return (Number(a) + 2 * Number(b) + Number(c)) / 4;
     });
-    if (ref.length) {
-      svgEl(svg, "line", { x1: L, x2: W - R, y1: Y(ref[0]), y2: Y(ref[0]), stroke: "#2E9E6B", "stroke-dasharray": "4 4", "stroke-width": 1.2 });
-      svgEl(svg, "text", { x: L + 4, y: Y(ref[0]) - 5, "text-anchor": "start", class: "bc-band" }, "your usual resting " + Math.round(ref[0]));
+    var ref = isFinite(f.usual_resting) ? Number(f.usual_resting) : null;
+    var lo = Math.min.apply(null, vals.concat(ref != null ? [ref] : [])), hi = Math.max.apply(null, vals);
+    var pad = (hi - lo) * 0.12 || 4; lo = Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+    function X(i) { return L + i * ((W - L - R) / (vals.length - 1)); }
+    function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
+    var defs = svgEl(svg, "defs", {});
+    var gid = "hcg" + Math.random().toString(36).slice(2, 7);
+    var grad = svgEl(defs, "linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
+    svgEl(grad, "stop", { offset: "0%", "stop-color": "#2B2E36", "stop-opacity": 0.09 });
+    svgEl(grad, "stop", { offset: "100%", "stop-color": "#2B2E36", "stop-opacity": 0 });
+    var glow = svgEl(defs, "filter", { id: gid + "f", x: "-20%", y: "-20%", width: "140%", height: "140%" });
+    svgEl(glow, "feGaussianBlur", { stdDeviation: 2.2, result: "b" });
+    var mg = svgEl(glow, "feMerge", {});
+    svgEl(mg, "feMergeNode", { in: "b" }); svgEl(mg, "feMergeNode", { in: "SourceGraphic" });
+    // dotted grid + right axis
+    for (var g = 0; g < 4; g++) {
+      var v = lo + (hi - lo) * (g / 3);
+      svgEl(svg, "line", { x1: L, x2: W - R + 2, y1: Y(v), y2: Y(v), stroke: "#E3E6EC", "stroke-dasharray": "1.5 4", "stroke-linecap": "round" });
+      svgEl(svg, "text", { x: W - 2, y: Y(v) + 3.5, "text-anchor": "end", class: "hc-ax" }, String(Math.round(v)));
     }
     ["00:00", "06:00", "12:00", "18:00"].forEach(function (t, k) {
-      svgEl(svg, "text", { x: L + k * ((W - L - R) / 4), y: H - 5, class: "bc-axis" }, t);
+      svgEl(svg, "text", { x: L + k * ((W - L - R) / 4), y: H - 5, class: "hc-ax" }, t);
     });
-    var line = svgEl(svg, "polyline", {
-      points: pts.map(function (p, i) { return X(i).toFixed(1) + "," + Y(Number(p.hr)).toFixed(1); }).join(" "),
-      fill: "none", stroke: "#2B2E36", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round",
-      pathLength: 1, "stroke-dasharray": 1, "stroke-dashoffset": 1, class: "hc-line"
-    });
+    // smooth path (Catmull-Rom -> cubic Bezier)
+    var P = vals.map(function (v, i) { return [X(i), Y(v)]; });
+    var d = "M" + P[0][0].toFixed(1) + "," + P[0][1].toFixed(1);
+    for (var i = 0; i < P.length - 1; i++) {
+      var p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += " C" + c1x.toFixed(1) + "," + c1y.toFixed(1) + " " + c2x.toFixed(1) + "," + c2y.toFixed(1) + " " + p2[0].toFixed(1) + "," + p2[1].toFixed(1);
+    }
+    var floor = (H - B).toFixed(1);
+    svgEl(svg, "path", { d: d + " L" + P[P.length - 1][0].toFixed(1) + "," + floor + " L" + P[0][0].toFixed(1) + "," + floor + " Z",
+      fill: "url(#" + gid + ")", class: "hc-fill" });
+    if (ref != null) {
+      svgEl(svg, "line", { x1: L, x2: W - R + 2, y1: Y(ref), y2: Y(ref), stroke: "#A3A9B4", "stroke-dasharray": "4 4", "stroke-width": 1 });
+      svgEl(svg, "text", { x: L + 2, y: Y(ref) - 6, class: "hc-ref" }, "your usual resting " + Math.round(ref));
+    }
+    var line = svgEl(svg, "path", { d: d, fill: "none", stroke: "#2B2E36", "stroke-width": 2, "stroke-linecap": "round",
+      "stroke-linejoin": "round", pathLength: 1, "stroke-dasharray": 1, "stroke-dashoffset": 1, class: "hc-line" });
+    var last = P[P.length - 1];
+    svgEl(svg, "circle", { cx: last[0], cy: last[1], r: 3.4, fill: "#fff", stroke: "#2B2E36", "stroke-width": 2, class: "hc-dot" });
     svg._line = line;
     return svg;
   }
@@ -752,7 +781,7 @@
     chips.appendChild(el("span", "hc-chip risk", ck.risk_tier === "higher" ? "Higher-risk lines" : "Standard lines"));
     if (ck.person && ck.person.source === "simulated") chips.appendChild(el("span", "hc-chip", "simulated data"));
     low.appendChild(chips);
-    low.appendChild(el("p", "hc-foot", "Rules decided this; Mo explains it."));
+    low.appendChild(el("p", "hc-foot", "Rules decided this; Cardiaux explains it."));
     card.appendChild(low);
 
     var fast = reduceMotion;
@@ -779,6 +808,7 @@
     api(scenario ? "/checkin?scenario=" + encodeURIComponent(scenario) : "/checkin").then(function (ck) {
       busy = false;
       checkin = ck;
+      if (checkin && checkin.person && userName()) checkin.person.name = userName();
       var st = $("start");
       if (st) st.remove();
       newTurn();
@@ -806,8 +836,8 @@
   function startState() {
     var t = $("thread");
     var intro = $("intro");
-    intro.appendChild(el("p", "intro-h", "Hey, I am Mo."));
-    intro.appendChild(el("p", "intro-d", greeting() + " Tom, ready for your daily heart check?"));
+    intro.appendChild(el("p", "intro-h", "Hey, I am Cardiaux."));
+    intro.appendChild(el("p", "intro-d", greeting() + " " + (userName() || "Tom") + ", ready for your daily heart check?"));
     var box = el("div", "start");
     box.id = "start";
     var b = btn("hc-go", "Check my heart", function () { startHeartCheck(b); });
@@ -997,12 +1027,12 @@
   $("sheet").addEventListener("click", function (e) { if (e.target === $("sheet")) $("sheet").hidden = true; });
 
   function memorySheet() {
-    var body = openSheet("What Mo remembers");
+    var body = openSheet("What Cardiaux remembers");
     body.appendChild(el("p", "note", "Loading…"));
     api("/agent/memory").then(function (r) {
       body.textContent = "";
       var items = r && Array.isArray(r.items) ? r.items : [];
-      if (!items.length) { body.appendChild(el("p", "note", "Mo isn't remembering anything yet.")); return; }
+      if (!items.length) { body.appendChild(el("p", "note", "Cardiaux isn't remembering anything yet.")); return; }
       items.forEach(function (it) {
         var row = el("div", "mem");
         row.appendChild(el("span", "mem-text", it.text));
@@ -1124,12 +1154,103 @@
   stamp.appendChild(document.createTextNode(" " + nowTime()));
 
   startStream();
-  startState();
-  var qs = new URLSearchParams(location.search).get("scenario");
+  var params = new URLSearchParams(location.search);
+  var onboarded = false;
+  try { onboarded = localStorage.getItem("mo.onboarded") === "1"; } catch (e) {}
+  if (!onboarded || params.get("onboarding") === "1") runOnboarding(startState); else startState();
+  var qs = params.get("scenario");
   if (qs) {
     api("/scenarios").then(function (r) {
       var it = ((r && r.items) || []).filter(function (x) { return x.id === qs; })[0] || { id: qs, say: null };
       runScenario(it);
     }).catch(function () { runScenario({ id: qs, say: null }); });
+  }
+
+  // ---------- premium onboarding (first run only; ?onboarding=1 to replay) ----------
+  function userName() { try { return localStorage.getItem("mo.name") || ""; } catch (e) { return ""; } }
+  function runOnboarding(done) {
+    var ov = el("div", "onb");
+    ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Welcome to Cardiaux");
+    var dots = el("div", "onb-dots");
+    var stage = el("div", "onb-stage");
+    ov.appendChild(stage); ov.appendChild(dots);
+    var name = userName() || "";
+    var time = "08:00";
+    var steps = [
+      function (box, next) {
+        box.appendChild(el("p", "onb-brand", "Cardiaux"));
+        box.appendChild(el("h1", "onb-h", "Your heart, heard."));
+        box.appendChild(el("p", "onb-p", "Every morning Cardiaux reads your heart rate against your own normal, explains it in plain words, and helps you act. It never diagnoses."));
+        box.appendChild(btn("onb-cta", "Get started", next));
+      },
+      function (box, next) {
+        box.appendChild(el("p", "onb-eyebrow", "1 of 3"));
+        box.appendChild(el("h2", "onb-h2", "What should Cardiaux call you?"));
+        var inp = el("input", "onb-input");
+        inp.type = "text"; inp.maxLength = 30; inp.placeholder = "Your first name"; inp.value = name;
+        inp.setAttribute("aria-label", "Your first name"); inp.autocomplete = "given-name";
+        box.appendChild(inp);
+        var go = btn("onb-cta", "Continue", function () {
+          var v = inp.value.trim().replace(/[^\p{L}\p{M}' -]/gu, "").slice(0, 30);
+          if (!v) { inp.focus(); inp.classList.add("shake"); setTimeout(function () { inp.classList.remove("shake"); }, 400); return; }
+          name = v; next();
+        });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
+        box.appendChild(go);
+        setTimeout(function () { inp.focus(); }, 250);
+      },
+      function (box, next) {
+        box.appendChild(el("p", "onb-eyebrow", "2 of 3"));
+        box.appendChild(el("h2", "onb-h2", "Nice to meet you, " + name + "."));
+        box.appendChild(el("p", "onb-p", "Cardiaux uses three sources. You choose what it can read."));
+        [["AirPods Pro", "Your heart rate, live", "Connected"],
+         ["Your year of data", "12 months from your wearable, via Thryve", "Connected"],
+         ["Your Alan profile", "Conditions, medicines and family history", "Demo data"]].forEach(function (r) {
+          var row = el("div", "onb-src");
+          var t = el("div", null);
+          t.appendChild(el("div", "onb-src-t", r[0]));
+          t.appendChild(el("div", "onb-src-d", r[1]));
+          row.appendChild(t);
+          row.appendChild(el("span", "onb-ok", "\u2713 " + r[2]));
+          box.appendChild(row);
+        });
+        box.appendChild(btn("onb-cta", "Continue", next));
+      },
+      function (box, next) {
+        box.appendChild(el("p", "onb-eyebrow", "3 of 3"));
+        box.appendChild(el("h2", "onb-h2", "When should Cardiaux check in?"));
+        var chips = el("div", "onb-chips");
+        ["07:00", "08:00", "09:00"].forEach(function (t) {
+          var c = btn("onb-chip" + (t === time ? " sel" : ""), t, function () {
+            time = t;
+            Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle("sel", x.textContent === t); });
+          });
+          chips.appendChild(c);
+        });
+        box.appendChild(chips);
+        var promises = el("ul", "onb-promises");
+        ["Rules decide your colour. Cardiaux only explains it.", "Red always means seeing a doctor.", "Nothing is booked without your yes."].forEach(function (x) {
+          promises.appendChild(el("li", null, x));
+        });
+        box.appendChild(promises);
+        box.appendChild(btn("onb-cta", "Start", next));
+      }
+    ];
+    var i = 0;
+    function show() {
+      stage.textContent = "";
+      var box = el("div", "onb-step");
+      steps[i](box, function () { i += 1; if (i < steps.length) show(); else finish(); });
+      stage.appendChild(box);
+      dots.textContent = "";
+      for (var k = 0; k < steps.length; k++) dots.appendChild(el("i", k === i ? "on" : null));
+    }
+    function finish() {
+      try { localStorage.setItem("mo.name", name); localStorage.setItem("mo.time", time); localStorage.setItem("mo.onboarded", "1"); } catch (e) {}
+      ov.classList.add("out");
+      setTimeout(function () { ov.remove(); done(); }, 380);
+    }
+    $("app").appendChild(ov);
+    show();
   }
 })();

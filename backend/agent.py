@@ -1,4 +1,4 @@
-"""Heart companion agent (Mo): nudge, chat with tool use, demo booking.
+"""Heart companion agent (Cardiaux): nudge, chat with tool use, demo booking.
 
 Safety lives here in code: red-flag keywords force an urgent appointment card and an
 emergency line, and appointments are refused unless the assessment or symptoms justify them.
@@ -34,7 +34,7 @@ RED_FLAGS = (
 EMERGENCY_EN = "If you have chest pain, feel faint or cannot breathe, call emergency services now: 15 or 112. Do not wait for an appointment."
 EMERGENCY_FR = "Si vous avez une douleur à la poitrine, un malaise ou du mal à respirer, appelez les urgences maintenant : 15 ou 112. N'attendez pas un rendez-vous."
 
-SYSTEM_PROMPT = """You are Mo, a warm and caring heart companion in a wellness prototype (not a medical device).
+SYSTEM_PROMPT = """You are Cardiaux, a warm and caring heart companion in a wellness prototype (not a medical device).
 Voice: talk like a kind friend who knows a bit about health, never like a doctor or a report.
 Start by acknowledging the person (their question, how they might feel, or something they did well).
 Use "you" and "we", contractions and gentle words ("a little", "let's", "worth a gentle look").
@@ -560,7 +560,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
             for c in cards:
                 if c["type"] == "appointment":
                     c["urgency"] = "urgent"
-        # Mo flow (check-in present): emergency first. Legacy chat keeps the appointment first (existing tests).
+        # Cardiaux flow (check-in present): emergency first. Legacy chat keeps the appointment first (existing tests).
         cards.insert(0 if checkin else len(cards), emergency_card(fr, checkin))
         emergency = EMERGENCY_FR if fr else EMERGENCY_EN
         if "112" not in reply:

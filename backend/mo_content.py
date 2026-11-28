@@ -1,4 +1,4 @@
-"""Deterministic content for Mo: doctor's questions, record, plans and slots.
+"""Deterministic content for Cardiaux: doctor's questions, record, plans and slots.
 
 Rules choose everything here; Claude only adds one or two warm sentences around it.
 The question bank is written from UK guidance (NICE CG95, NG106, NG196/CKS, CG109, NG238, NG136).
@@ -26,17 +26,26 @@ MAX_QUESTIONS = 3
 MAX_FIELD = 100
 
 
+import contextvars
+
+# The name the person gave at onboarding (sent in the check-in). It wins over the demo profile,
+# so the chat, the appointment card and the record all use the same name.
+NAME_OVERRIDE: contextvars.ContextVar = contextvars.ContextVar("name_override", default=None)
+
+
 def load_profile() -> dict:
     p = Path(os.environ.get("MO_PROFILE", "demo_fixtures/profile_tom.json"))
     out = dict(DEFAULT_PROFILE)
     try:
         raw = json.loads(p.read_text())
     except Exception:
+        if NAME_OVERRIDE.get():
+            out["name"] = NAME_OVERRIDE.get()
         return out
     st, rk, fl = raw.get("story") or {}, raw.get("risk") or {}, raw.get("flags") or {}
     meds = st.get("medicines")
     out.update({
-        "name": raw.get("name", out["name"]),
+        "name": NAME_OVERRIDE.get() or raw.get("name", out["name"]),
         "family_history": st.get("family", out["family_history"]),
         "work": st.get("work", out["work"]),
         "diet": st.get("diet", out["diet"]),
@@ -173,7 +182,7 @@ def record_text(checkin: dict, answers: dict | None, profile: dict | None = None
         f"Past medical history and medicines: {pmh}",
         f"Family history: {p.get('family_history') or 'none known'}.",
         "Social history: " + ", ".join(s for s in social if s) + ".",
-        f"Mo advised: {advice}.",
+        f"Cardiaux advised: {advice}.",
     ])
 
 

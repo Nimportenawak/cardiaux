@@ -355,3 +355,70 @@ button:disabled { opacity: .5; cursor: default; }
 .emergency .em-call { display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; background: #D92D20; color: #fff; font-size: 17px; font-weight: 700; padding: 16px 14px; border-radius: 16px; }
 .emergency .em-call:nth-of-type(n+2) { background: #fff; color: #B42318; border: 1.5px solid #E5484D; }
 .emergency .em-call:active { opacity: .85; }
+
+/* v41: premium onboarding */
+.app > .onb { position: absolute; inset: 0; z-index: 60; background: radial-gradient(120% 70% at 50% 0%, #EAF4FF 0%, #F7F8FA 55%); display: flex; flex-direction: column; justify-content: space-between; padding: 64px 28px 34px; border-radius: inherit; animation: onbIn .5s cubic-bezier(.2,.7,.2,1) both; }
+.onb.out { animation: onbOut .38s ease both; }
+.onb-stage { flex: 1; display: flex; align-items: center; }
+.onb-step { width: 100%; animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.onb-logo { width: 92px; height: 92px; border-radius: 28px; background: #fff; box-shadow: 0 20px 50px rgba(30,40,70,.14); display: grid; place-items: center; margin-bottom: 30px; }
+.onb-heart { font-size: 44px; color: #E8553A; animation: beat 1.2s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+.onb-h { font-size: 38px; line-height: 1.05; letter-spacing: -.02em; margin: 0 0 14px; color: #1F2229; font-weight: 800; }
+.onb-h2 { font-size: 28px; line-height: 1.15; letter-spacing: -.015em; margin: 0 0 18px; color: #1F2229; font-weight: 750; }
+.onb-p { font-size: 16.5px; line-height: 1.5; color: #5C5F69; margin: 0 0 26px; }
+.onb-eyebrow { font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--blue); font-weight: 700; margin: 0 0 10px; }
+.onb-input { width: 100%; font-size: 22px; padding: 16px 18px; border-radius: 18px; border: 1.5px solid #E2E6ED; background: #fff; outline: none; margin-bottom: 22px; box-shadow: 0 8px 24px rgba(30,40,70,.06); }
+.onb-input:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(29,155,240,.15); }
+.onb-input.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.onb-cta { width: 100%; border: 0; border-radius: 999px; padding: 16px; font-size: 17px; font-weight: 700; color: #fff; background: linear-gradient(180deg, #2AA8F5, #1690E6); box-shadow: 0 14px 30px rgba(22,144,230,.32); cursor: pointer; }
+.onb-cta:active { transform: translateY(1px); }
+.onb-src { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(30,40,70,.06); }
+.onb-src-t { font-weight: 700; color: #2B2E36; font-size: 15.5px; }
+.onb-src-d { color: #7A7F8A; font-size: 13px; margin-top: 2px; }
+.onb-ok { color: #2E9E6B; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.onb-src + .onb-cta { margin-top: 16px; }
+.onb-chips { display: flex; gap: 10px; margin-bottom: 22px; }
+.onb-chip { flex: 1; border: 1.5px solid #E2E6ED; background: #fff; border-radius: 16px; padding: 14px 0; font-size: 18px; font-weight: 700; color: #3B3E47; cursor: pointer; }
+.onb-chip.sel { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 4px rgba(29,155,240,.12); }
+.onb-promises { list-style: none; padding: 0; margin: 0 0 26px; }
+.onb-promises li { position: relative; padding: 10px 0 10px 30px; font-size: 15.5px; color: #3B3E47; border-bottom: 1px solid #EEF0F4; }
+.onb-promises li::before { content: "\2713"; position: absolute; left: 4px; top: 10px; color: #2E9E6B; font-weight: 800; }
+.onb-dots { display: flex; justify-content: center; gap: 8px; }
+.onb-dots i { width: 7px; height: 7px; border-radius: 99px; background: #D5DAE3; transition: width .3s; }
+.onb-dots i.on { width: 22px; background: var(--blue); }
+@keyframes onbIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes onbOut { to { opacity: 0; transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .onb, .onb-step, .onb-heart { animation: none !important; } }
+
+/* v41: 24h chart after the reference (dark panel, neon line) */
+.hc-svg.hc-dark { display: block; width: 100%; height: auto; background: #0E1013; border-radius: 18px; padding: 6px 4px 2px; box-sizing: border-box; margin: 6px 0 4px; }
+.hc-ax { font: 500 9.5px ui-monospace, "SF Mono", Menlo, monospace; fill: #6E7480; }
+.hc-ref { font-size: 9.5px; fill: #5FD39A; font-weight: 600; }
+.hc-fill { opacity: 0; animation: hcFill .9s ease .9s forwards; }
+.hc-dot { opacity: 0; animation: hcFill .4s ease 1.6s forwards; }
+@keyframes hcFill { to { opacity: 1; } }
+circle.hc-dot[opacity] { animation-name: hcHalo; }
+@keyframes hcHalo { to { opacity: .18; } }
+@media (prefers-reduced-motion: reduce) { .hc-fill, .hc-dot { animation: none; opacity: 1; } }
+
+/* v42: chart in the app's own light style (no dark panel, no accent colour) */
+.hc-svg.hc-light { display: block; width: 100%; height: auto; background: none; padding: 0; margin: 4px 0 2px; border-radius: 0; }
+.hc-ax { fill: #9AA1AD; }
+.hc-ref { fill: #7A808C; font-weight: 500; }
+/* v42: plain onboarding: no glow, no gradient, no icon tile */
+.app > .onb { background: #fff; padding: 72px 28px 34px; }
+.onb-brand { font-size: 15px; font-weight: 700; color: #2B2E36; margin: 0 0 56px; }
+.onb-h { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.onb-h2 { font-size: 26px; font-weight: 700; }
+.onb-eyebrow { color: #8A8F9A; font-weight: 600; letter-spacing: .08em; }
+.onb-cta { background: #1F2229; box-shadow: none; border-radius: 14px; font-weight: 600; }
+.onb-input { box-shadow: none; border-radius: 12px; border-color: #DADEE5; }
+.onb-input:focus { border-color: #1F2229; box-shadow: none; }
+.onb-src { box-shadow: none; border: 1px solid #ECEEF2; border-radius: 12px; }
+.onb-ok { color: #5C5F69; font-weight: 600; }
+.onb-chip { border-radius: 12px; }
+.onb-chip.sel { border-color: #1F2229; color: #1F2229; box-shadow: none; }
+.onb-promises li::before { content: "\2014"; color: #9AA1AD; font-weight: 400; }
+.onb-dots i.on { background: #1F2229; }

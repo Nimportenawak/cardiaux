@@ -1,5 +1,6 @@
 from typing import Literal
 
+from backend.mo_content import NAME_OVERRIDE
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -40,8 +41,14 @@ def get_nudge():
     return agent.nudge(get_settings())
 
 
+def _name_from(checkin: dict | None) -> str | None:
+    n = ((checkin or {}).get("person") or {}).get("name")
+    return str(n)[:30] if n else None
+
+
 @router.post("/chat")
 def post_chat(req: ChatRequest):
+    NAME_OVERRIDE.set(_name_from(req.checkin))
     return agent.chat(
         [m.model_dump() for m in req.messages],
         req.checkup.model_dump() if req.checkup else None,
@@ -59,6 +66,7 @@ class RecordRequest(BaseModel):
 
 @router.post("/record")
 def post_record(req: RecordRequest):
+    NAME_OVERRIDE.set(_name_from(req.checkin))
     return {"text": mo_content.record_text(req.checkin, req.answers)}
 
 

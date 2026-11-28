@@ -224,7 +224,7 @@ def test_prompt_locks_colour_and_says_mo(setup):
     setup(WATCH, fake)
     j = mo()
     system = fake.calls[0]["system"]
-    assert "You are Mo" in system and "Pulse" not in system
+    assert "You are Cardiaux" in system and "Pulse" not in system
     assert '"colour": "red"' in system and '"score": 31' in system and "Change from your own normal" in system
     assert "never change the colour" in system and "vegetarian" in system
     assert j["source"] == "claude"
@@ -245,7 +245,7 @@ def test_record_has_uk_sections():
     j = client.post("/agent/record", json={"checkin": RED, "answers": {"chest_pain": "No", "breathless": "Only on stairs or hills", "bogus": "x"}}).json()
     t = j["text"]
     assert t.startswith("CARDIAUX RECORD") and "Not a diagnosis" in t
-    for s in ("Signal:", "History of presenting complaint:", "Past medical history", "Family history:", "Social history:", "Mo advised:"):
+    for s in ("Signal:", "History of presenting complaint:", "Past medical history", "Family history:", "Social history:", "Cardiaux advised:"):
         assert s in t
     assert "Heart Health Score 31, red" in t and "heart attack at 52" in t and "bogus" not in t.lower()
 
