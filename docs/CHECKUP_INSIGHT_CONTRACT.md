@@ -106,3 +106,23 @@ Do not add expected-HR, residual, age band, or a status field to the v1
 payload ad hoc. A future version must add typed, provenance-labelled fields in
 `backend.schemas`, update the prompt and tests, and preserve the same safety
 constraints.
+
+## Presentation-safe wording and chart boundary
+
+Use this headline on the historical scenario slide:
+
+> **Cardiac Pattern Signal — AMBER**  
+> Resting heart rate has remained above this synthetic profile's own recent
+> pattern; offer an optional check-up.
+
+The chart may show only the following evidence for a single de-identified,
+synthetic profile: observed daily resting HR, the preceding 30-day personal
+median, the robust personal-variability band, and the days contributing to the
+persistent-deviation rule. It must visibly state **Synthetic profile** and
+**Non-diagnostic wellness signal**.
+
+The chart does not reveal a cardiac-health score, diagnosis, outcome, symptom,
+or estimated disease probability. It must not be described as a real patient
+or proof of early detection. Because it is derived from a hackathon-restricted
+dataset, keep generated chart files local; do not commit, deploy, or publish
+them without explicit organiser permission.
