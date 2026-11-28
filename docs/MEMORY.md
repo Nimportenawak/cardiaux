@@ -26,10 +26,12 @@ Read this with `AGENTS.md`. No secrets here: values live in `.env` (git-ignored)
 - Qovery 03 Ship like a team: every PR gets a preview environment. Needs PR workflow, not direct pushes to main.
 - Status of each: update here as they get done.
 
-## AirPods feasibility (2026-11-28, branch feature/airpods-feasibility)
-- Mac: Xcode 27.2, macOS 27.3. AirPods Pro 2 stream CMHeadphoneMotionManager at 50 Hz to the Mac (earbridge/).
-- Heartbeat from AirPods motion: NO-GO. Three 60 s seated captures; Garmin Venu 2 read 63-67 BPM; estimates ranged 42-150 BPM, best channel (ry) only briefly near 65-73. Not demo-reliable.
-- Decision: live signal = AirPods head motion/stillness (reliable) + Garmin heart rate as the physiological signal.
+## AirPods heartbeat (2026-11-28, PR #4, branch airpods/live)
+- Mac: Xcode 27.2, macOS 27.3. AirPods Pro 2 stream CMHeadphoneMotionManager at 50 Hz to the Mac (earbridge/, `--stream` or `--capture --seconds N`).
+- Heartbeat from AirPods motion: GO when sitting still. Method in backend/hr_estimator.py (gyro-y 5-24 Hz envelope, autocorrelation, PCA cross-check, stillness gate). Replay vs Garmin Venu 2: 88-100% of readings within 5 BPM. User confirmed it looks accurate live.
+- NO-GO while talking or walking (5 methods tested, best 36-44%, scripts/motion_hr.py). Dashboard pauses and says "hold still" instead of guessing.
+- Dashboard /live/ shows "this beat" (60 / interval, jitters about +-10 bpm) and "average, last 10 s" separately, plus an ECG-style animation timed to real beats (labelled not an ECG) and per-beat head acceleration in mg.
+- Run locally: scripts/run_live_local.sh (backend :8000 + bridge, INGEST_TOKEN=localtest). Production needs INGEST_TOKEN set in Qovery; the bridge runs on the presenter's Mac.
 
 ## Rules reminders
 - Never commit `.env` or keys. Keep `.env.example` names current.
