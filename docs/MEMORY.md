@@ -26,6 +26,11 @@ Read this with `AGENTS.md`. No secrets here: values live in `.env` (git-ignored)
 - Qovery 03 Ship like a team: every PR gets a preview environment. Needs PR workflow, not direct pushes to main.
 - Status of each: update here as they get done.
 
+## AirPods feasibility (2026-11-28, branch feature/airpods-feasibility)
+- Mac: Xcode 27.2, macOS 27.3. AirPods Pro 2 stream CMHeadphoneMotionManager at 50 Hz to the Mac (earbridge/).
+- Heartbeat from AirPods motion: NO-GO. Three 60 s seated captures; Garmin Venu 2 read 63-67 BPM; estimates ranged 42-150 BPM, best channel (ry) only briefly near 65-73. Not demo-reliable.
+- Decision: live signal = AirPods head motion/stillness (reliable) + Garmin heart rate as the physiological signal.
+
 ## Rules reminders
 - Never commit `.env` or keys. Keep `.env.example` names current.
 - Deployed walking skeleton first; only demo-path features.
