@@ -7,6 +7,7 @@ Read this with `AGENTS.md`. No secrets here: values live in `.env` (git-ignored)
 - Env vars: `HACKATHON_AI_BASE_URL`, `HACKATHON_AI_KEY` (app runtime), `HACKATHON_AI_CODING_KEY` (key for coding agents/tools, not used by the app).
 - Local values are in `.env` at the repo root. If it is missing, ask the human for the values and recreate it from `.env.example`.
 - In Qovery set `HACKATHON_AI_KEY` as a secret.
+- Budget on the team key (gateway header x-litellm-key-max-budget): USD 30, about 0.53 spent at 16:35 on 28 Nov. Measured cost: about USD 0.0025 per agent answer (Sonnet) or opening message (Haiku). Check spend with the x-litellm-key-spend response header.
 - The app calls Claude through the Anthropic SDK against the gateway, not `boto3`. Default model `claude-sonnet`, `max_tokens=900`, 15 s timeout, one retry.
 
 ## Deploy
