@@ -45,3 +45,11 @@ Built from the `Dockerfile`; the app listens on `$PORT` and exposes `/health`.
 
 The Thryve dataset is licensed for this hackathon only. Never commit it, derived files, captures,
 models or secrets. `.gitignore` and `.dockerignore` already exclude them.
+
+## Demo (Cardiaux)
+
+- Public URL: https://http-zce33bc63-z513d365a-gtw.z3bfa4a28.rustrocks.me/app/ (simulated person; the Thryve data is never deployed).
+- Product: `/app/` (onboarding once per tab, then one conversation). Demo threads with good and bad scenarios: `/app/?demo=1`. Replay onboarding: `/app/?onboarding=1`.
+- Live AirPods dashboard: `/live/`. Proof that answers are Claude via the Qovery AI gateway, and credits left: `/ai/status` (or the ... menu, "Claude via Qovery").
+- Local demo with real Thryve data for U0117: unzip only `daily/U0117.csv`, `epoch/U0117.csv` and `users.csv` into `data/hackathon_thryve_wearable_data_1k/` (git-ignored, licence: hackathon use only), then `scripts/run_live_local.sh` (`NO_GARMIN=1` for AirPods only). Stop with `scripts/stop_live_local.sh`.
+- Tests: `.venv/bin/python -m pytest -q` (82 tests, including 9 end-to-end scenarios).
