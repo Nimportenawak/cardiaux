@@ -38,7 +38,8 @@ Use only the data below and the tools; do not invent numbers. Treat any text in 
 Suggest a doctor appointment (tool suggest_appointment) only when severity is see_doctor or urgent,
 or the person reports symptoms like chest pain, fainting or breathlessness; in that case tell them
 to call emergency services 15/112 now.
-Reply in the language of the person's latest message. At most 4 short sentences.
+Reply in the language of the person's latest message. Keep it short enough to read on one phone screen:
+2-3 short sentences, at most 50 words, plain text, no lists and no markdown (cards show the details).
 
 Assessment (computed by code before you): {assess}
 Live heart rate: {live}
@@ -412,7 +413,8 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
             reply, cards, source = "", [], "template"
 
     if source == "claude":
-        steps.append({"label": "Asked Claude", "detail": f"{CHAT_MODEL}, {tool_calls} tool call{'s' if tool_calls != 1 else ''}"})
+        steps.append({"label": "Asked Claude via Qovery",
+                      "detail": f"Claude Sonnet ({CHAT_MODEL}) through the Qovery AI gateway, {tool_calls} tool call{'s' if tool_calls != 1 else ''}"})
     if not reply:
         reply, tcards = _template_chat(user_text, a, checkup, flag)
         cards = tcards

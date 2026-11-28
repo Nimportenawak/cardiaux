@@ -163,7 +163,7 @@
     var detail = String(s.detail || "");
     function pick(t) {
       if (/safety|rule/i.test(t)) return { name: "via safety rules", icon: "safety" };
-      if (/claude|model/i.test(t)) return { name: "via Claude", icon: "claude" };
+      if (/claude|model/i.test(t)) return { name: /qovery/i.test(t) ? "via Claude · Qovery" : "via Claude", icon: "claude" };
       if (/live|airpods|garmin/i.test(t)) {
         var src = /garmin/i.test(detail + " " + label) ? "Garmin" : /airpods/i.test(detail + " " + label) ? "AirPods" : null;
         return { name: src ? "via " + src : "via live heart rate", icon: "airpods" };
@@ -403,6 +403,14 @@
         ol.appendChild(li);
       });
       card.appendChild(ol);
+      if (items.length > 4) {
+        ol.classList.add("clipped");
+        var more = btn("more", "Show all " + items.length + " steps", function () {
+          ol.classList.remove("clipped");
+          more.remove();
+        });
+        card.appendChild(more);
+      }
       card.appendChild(footLine("built from your last 7 days"));
     } else {
       card.appendChild(listOf(items));
@@ -520,7 +528,8 @@
       h.appendChild(el("div", "msg assistant", reply));
     }
     var series = findSeries(r);
-    if (series) h.appendChild(sparkCard(series));
+    var lastQ = (history.filter(function (m) { return m.role === "user"; }).slice(-1)[0] || {}).content || "";
+    if (series && /why|pourquoi|trend|tendance|last 7|week/i.test(lastQ)) h.appendChild(sparkCard(series));
     var nodes = [];
     (r.cards || []).forEach(function (c) {
       var n = renderCard(c);

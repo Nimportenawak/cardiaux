@@ -131,7 +131,7 @@ def test_book_needs_valid_action_id(setup):
 def test_steps_in_both_modes(setup):
     setup(WATCH, Fake([text("Rest well.")]))
     j = chat("hello").json()
-    assert j["source"] == "claude" and any(s["label"] == "Asked Claude" for s in j["steps"])
+    assert j["source"] == "claude" and any(s["label"] == "Asked Claude via Qovery" for s in j["steps"])
     assert all(set(s) == {"label", "detail"} for s in j["steps"])
     setup(WATCH, None)
     j = chat("hello").json()

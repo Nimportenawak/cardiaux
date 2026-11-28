@@ -271,3 +271,15 @@ button:disabled { opacity: .5; cursor: default; }
 .checkup .live-bpm { grid-area: bpm; margin: 0; padding: 0; background: none; box-shadow: none; font-size: 30px; }
 .checkup .ghost { grid-area: cancel; margin: 2px 0 0; padding: 6px 14px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .rise, .app > .checkup { animation: none; } .scroll { scroll-behavior: auto; } }
+
+/* v17: every answer fits one screen */
+.tools { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.tools::-webkit-scrollbar { display: none; }
+.tools .tool, .tools button { flex: 0 0 auto; white-space: nowrap; padding: 5px 11px; font-size: 13px; }
+.msg.assistant { font-size: 16px; line-height: 1.45; margin-bottom: 10px; }
+.card.plan { padding: 14px 14px 10px; }
+.card.plan h3 { font-size: 16px; margin-bottom: 6px; }
+.timeline li { grid-template-columns: 74px 1fr; gap: 8px; padding: 4px 0 4px 22px; font-size: 13.5px; line-height: 1.35; }
+.timeline li::before { top: 8px; width: 10px; height: 10px; }
+.timeline.clipped li:nth-child(n+5) { display: none; }
+.more { background: none; border: 0; color: var(--blue); font-weight: 600; font-size: 13.5px; padding: 6px 0 2px 22px; cursor: pointer; }

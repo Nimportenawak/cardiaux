@@ -101,14 +101,14 @@ def why_up(a: dict, days: list[dict], now: datetime) -> dict:
 
 INSTRUCTIONS = {
     "plan_day": ("The person asked to plan the rest of their day. A card titled 'Your plan for the rest of today' "
-                 "with a timed plan is shown under your message. Do not repeat the list. In 2-3 sentences, say why "
+                 "with a timed plan is shown under your message. Do not repeat the list. In 2 short sentences, say why "
                  "this plan fits their numbers today (resting rate above usual, sleep), and invite them to tap the check-up later."),
     "wind_down": ("The person asked for a wind-down plan for tonight. A card titled 'Tonight's wind-down' with times is "
-                  "shown under your message. Do not repeat the list. In 2-3 sentences, link it to their sleep and resting rate."),
+                  "shown under your message. Do not repeat the list. In 2 short sentences, link it to their sleep and resting rate."),
     "why_up": ("The person asked why their resting heart rate is up. A card lists everyday factors, the first ones computed "
-               "from their own data. In 3-4 sentences: say you cannot know the cause, point to the factors their data "
+               "from their own data. In 2-3 short sentences: say you cannot know the cause, point to the factors their data "
                "actually shows, and suggest the one most worth trying first. Never name a disease."),
-    "quiet": ("The person asked what you noticed but chose not to raise. A card lists those items. In 2-3 sentences explain "
+    "quiet": ("The person asked what you noticed but chose not to raise. A card lists those items. In 2 short sentences explain "
               "why staying quiet on them was the right call (single readings, normal variation)."),
 }
 
