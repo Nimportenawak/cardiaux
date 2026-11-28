@@ -1233,7 +1233,8 @@
   startStream();
   var params = new URLSearchParams(location.search);
   var onboarded = false;
-  try { onboarded = localStorage.getItem("mo.onboarded") === "1"; } catch (e) {}
+  // Onboarding runs once per browser tab (sessionStorage), so every new tab shows the product from the start.
+  try { onboarded = sessionStorage.getItem("cx.onboarded") === "1"; } catch (e) {}
   if (!onboarded || params.get("onboarding") === "1") runOnboarding(startState); else startState();
   var qs = params.get("scenario");
   if (qs) {
@@ -1324,7 +1325,7 @@
       for (var k = 0; k < steps.length; k++) dots.appendChild(el("i", k === i ? "on" : null));
     }
     function finish() {
-      try { localStorage.setItem("mo.name", name); localStorage.setItem("mo.time", time); localStorage.setItem("mo.onboarded", "1"); } catch (e) {}
+      try { localStorage.setItem("mo.name", name); localStorage.setItem("mo.time", time); sessionStorage.setItem("cx.onboarded", "1"); } catch (e) {}
       ov.classList.add("out");
       setTimeout(function () { ov.remove(); done(); }, 380);
     }
