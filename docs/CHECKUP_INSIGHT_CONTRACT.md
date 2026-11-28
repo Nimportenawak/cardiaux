@@ -111,7 +111,7 @@ constraints.
 
 Use this headline on the historical scenario slide:
 
-> **Cardiac Pattern Signal — AMBER**  
+> **Cardiac Pattern Signal — AMBER**
 > Resting heart rate has remained above this synthetic profile's own recent
 > pattern; offer an optional check-up.
 
