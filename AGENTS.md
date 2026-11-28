@@ -3,6 +3,7 @@
 Read this first. It applies to every coding agent (Claude Code, Kiro, others).
 
 ## Context
+- Persistent facts (gateway URL, env var names, stack, commands): `docs/MEMORY.md`. Read it before asking the human anything. Update it when a durable fact changes.
 - One-day hackathon. Goal: a working, deployed, demo-able product. Not a perfect one.
 - Stack: undecided until the event starts. Once chosen, record it in `aidlc/spaces/default/memory/project.md` (Tech Stack and Decided sections) and in the "Commands" section below.
 - LLM: Claude Sonnet / Haiku on Amazon Bedrock. Embeddings: Amazon Titan. Budget USD 150 per team: use Haiku for dev, cap max tokens, no unbounded loops.
