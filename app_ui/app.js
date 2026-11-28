@@ -837,7 +837,7 @@
     var t = $("thread");
     var intro = $("intro");
     intro.appendChild(el("p", "intro-h", "Hey, I am Cardiaux."));
-    intro.appendChild(el("p", "intro-d", greeting() + " " + (userName() || "Tom") + ", ready for your daily heart check?"));
+    intro.appendChild(el("p", "intro-d", greeting() + " " + (userName() || "there") + ", ready for your daily heart check?"));
     var box = el("div", "start");
     box.id = "start";
     var b = btn("hc-go", "Check my heart", function () { startHeartCheck(b); });
@@ -881,7 +881,7 @@
     var reply = typeof r.reply === "string" ? r.reply : "";
     if (reply) {
       history.push({ role: "assistant", content: reply.slice(0, 2000) });
-      h.appendChild(el("div", "msg assistant", reply));
+      h.appendChild(el("div", "msg assistant", personalise(reply)));
     }
     var series = findSeries(r);
     var lastQ = (history.filter(function (m) { return m.role === "user"; }).slice(-1)[0] || {}).content || "";
@@ -1099,8 +1099,8 @@
       if (!items.length) { body.appendChild(el("p", "note", "No scenarios available.")); return; }
       items.forEach(function (it) {
         var row = btn("idea-row scn-row", "", function () { runScenario(it); });
-        row.appendChild(el("span", "scn-t", it.title));
-        if (it.what_it_shows) row.appendChild(el("span", "scn-d", it.what_it_shows));
+        row.appendChild(el("span", "scn-t", personalise(it.title)));
+        if (it.what_it_shows) row.appendChild(el("span", "scn-d", personalise(it.what_it_shows)));
         body.appendChild(row);
       });
     }).catch(function () { body.textContent = ""; body.appendChild(el("p", "note", "Couldn't load scenarios.")); });
@@ -1167,6 +1167,7 @@
   }
 
   // ---------- premium onboarding (first run only; ?onboarding=1 to replay) ----------
+  function personalise(t) { var n = userName(); return n ? String(t).replace(/\bTom\b/g, n) : String(t); }
   function userName() { try { return localStorage.getItem("mo.name") || ""; } catch (e) { return ""; } }
   function runOnboarding(done) {
     var ov = el("div", "onb");
