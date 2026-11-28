@@ -288,3 +288,5 @@ button:disabled { opacity: .5; cursor: default; }
 .tools .tool { pointer-events: none; cursor: default; transform: none !important; transition: none; }
 .tools .tool.open { background: #EEF0F4; }
 .tools .tool-detail, .tool-detail { display: none !important; }
+
+.msg.intro { white-space: normal; }

@@ -741,7 +741,11 @@
       } else {
         t.appendChild(el("div", "msg assistant", greeting() + ". Your heart looks within your usual range, so I'll stay quiet unless that changes. Ask me anything."));
       }
-      scrollDown();
+      // Opening: stay at the top so the greeting is read first; the nudge fades in below it.
+      Array.prototype.slice.call(t.children).forEach(function (n, i) {
+        if (!n.classList.contains("intro")) { n.classList.add("rise"); n.style.animationDelay = (150 + i * 120) + "ms"; }
+      });
+      $("scroll").scrollTop = 0;
     }).catch(function () {
       t.appendChild(el("div", "msg assistant", greeting() + ". I couldn't load today's check just now, but you can still message me."));
     });

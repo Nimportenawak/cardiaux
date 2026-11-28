@@ -189,3 +189,13 @@ def test_intent_cards_are_prepared_from_data(monkeypatch):
     assert any("22:30" in x and "6.5 h" in x for x in plan["items"])
     why = intents.card_for("why_up", {}, days, datetime(2026, 11, 28, 14, 5))
     assert "Shorter sleep" in why["items"][0] and "Less movement" in why["items"][1]
+
+
+def test_output_guard_blocks_doses_and_diagnoses():
+    from backend.agent import guard_output
+    for bad in ["You could take 50 mg of metoprolol.", "Try to double your dose tonight.",
+                "You probably have atrial fibrillation.", "Vous avez sans doute une arythmie."]:
+        text, replaced = guard_output(bad, fr=bad.startswith("Vous"))
+        assert replaced and "mg" not in text
+    ok = "Your resting heart rate has been a little above your usual range. Let's rest tonight."
+    assert guard_output(ok, fr=False) == (ok, False)

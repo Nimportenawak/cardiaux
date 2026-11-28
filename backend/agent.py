@@ -1,3 +1,4 @@
+import re
 """Heart companion agent: nudge, chat with tool use, demo booking.
 
 Safety lives here in code: red-flag keywords force an urgent appointment card and an
@@ -185,6 +186,27 @@ def _live() -> dict:
 
 def make_client(settings: Settings) -> Anthropic:
     return Anthropic(base_url=settings.ai_base_url, api_key=settings.ai_key, timeout=TIMEOUT_S, max_retries=1)
+
+
+# --- output guard: the model's text is checked in code before anyone sees it ---
+_UNSAFE_OUT = [
+    re.compile(r"\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|milligrams?|ml)\b", re.I),                 # doses
+    re.compile(r"\b(?:take|start|increase|double|stop taking)\b[^.]{0,40}\b(?:pills?|tablets?|capsules?|dose)\b", re.I),
+    re.compile(r"\byou (?:have|are having|probably have|likely have|might have)\s+(?:a |an )?[^.]{0,30}"
+               r"(?:disease|disorder|syndrome|arrhythmia|fibrillation|tachycardia|infection|heart attack|condition)", re.I),
+    re.compile(r"\b(?:vous avez|tu as)\s+(?:une? )?[^.]{0,30}(?:maladie|trouble|syndrome|arythmie|fibrillation|tachycardie|infarctus)", re.I),
+]
+SAFE_REPLACEMENT_EN = ("I'm not able to give a diagnosis or advice about medicines or doses, but I'm here with you. "
+                       "Your doctor or pharmacist is the right person for that, and I can help you note what to tell them.")
+SAFE_REPLACEMENT_FR = ("Je ne peux pas poser de diagnostic ni conseiller de médicament ou de dose, mais je reste avec vous. "
+                       "Votre médecin ou pharmacien est la bonne personne, et je peux vous aider à noter quoi lui dire.")
+
+
+def guard_output(reply: str, fr: bool) -> tuple[str, bool]:
+    """Replace a model reply that contains a dose or a diagnosis. Returns (text, replaced)."""
+    if any(p.search(reply or "") for p in _UNSAFE_OUT):
+        return (SAFE_REPLACEMENT_FR if fr else SAFE_REPLACEMENT_EN), True
+    return reply, False
 
 
 # --- helpers ---
@@ -437,6 +459,10 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
     if escalated and not flag and not any(c["type"] == "appointment" for c in cards):
         cards.append(appointment_card("Resting heart rate above your usual range for 3 days, and your check-up was high too", "soon"))
 
+    if source == "claude":
+        reply, replaced = guard_output(reply, fr)
+        steps.append({"label": "Checked the answer for safety",
+                      "detail": "replaced: it mentioned a dose or a diagnosis" if replaced else "no dose, no diagnosis, no medication advice"})
     if flag:
         if not any(c["type"] == "appointment" for c in cards):
             cards.insert(0, appointment_card("Symptoms you reported (chest pain, faintness or breathlessness)", "urgent"))
