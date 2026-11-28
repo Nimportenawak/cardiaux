@@ -1,6 +1,7 @@
 // Combined heart rate and AirPods-vs-Garmin chart (last 2 minutes).
 (function () {
   'use strict';
+  if (/[?&]details\b/.test(location.search)) document.body.classList.remove('simple');
   var SPAN_S = 120;
   var $ = function (id) { return document.getElementById(id); };
   var cv = $('cmpChart'), ctx = cv.getContext('2d');
@@ -12,6 +13,9 @@
     var f = d.fused || {};
     $('fusedBpm').textContent = typeof f.bpm === 'number' ? String(f.bpm) : '--';
     $('fusedNote').textContent = f.note || '';
+    var src = $('fusedSrc');
+    src.textContent = f.source === 'airpods' ? 'AirPods' : f.source === 'garmin' ? 'Garmin Venu 2' : '\u00a0';
+    src.className = 'src ' + (f.source || '');
     var t = d.server_time;
     if (typeof t !== 'number' || t - lastPush < 1) return;   // one point per second
     lastPush = t;

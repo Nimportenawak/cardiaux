@@ -127,7 +127,7 @@
       ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef9';
       beats.forEach(function (b) {
         var ib = instBpm(b);
-        if (ib === null || b.t < t0 || b.t > nowS) return;
+        if (ib === null || b.t < t0 || b.t > nowS || document.body.classList.contains('simple')) return;
         ctx.fillText(String(ib), ((b.t - t0) / SPAN_S) * w, base - amp - 6);
       });
 

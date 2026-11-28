@@ -104,36 +104,30 @@ def compute_airpods(samples, now: float, status_connected: bool,
 
 GARMIN_FRESH_S = 5.0     # a Bluetooth reading older than this is not live
 MANUAL_FRESH_S = 120.0   # a typed-in reading counts for two minutes
-AGREE_BPM = 7            # sources within this are "agree"
 
 
 def fuse_hr(airpods_hr: dict, ref: Optional[dict], air_state: str) -> dict:
-    """Combine the AirPods average and the Garmin reading into one heart rate.
+    """One heart rate, from one sensor at a time (never mixed).
 
-    Each source covers the other: the Garmin when the head moves (AirPods paused), the
-    AirPods when the watch reading is missing or stale. When both are live and disagree,
-    the Garmin is used (it is the validated sensor) and the disagreement is reported.
+    AirPods while they are reading (head still, signal good); the Garmin as soon as the
+    AirPods pause (moving, unclear signal); the last AirPods value if no Garmin is live.
+    The other sensor's value is reported as "other" so a disagreement stays visible.
     """
-    a = airpods_hr.get("bpm") if airpods_hr.get("status") in ("ok", "ok_holding") else None
+    a_live = airpods_hr.get("status") == "ok" and air_state == "still"
+    a = airpods_hr.get("bpm")
     g = None
     if ref:
         fresh = GARMIN_FRESH_S if ref["source"] == "garmin-ble" else MANUAL_FRESH_S
         if ref["age_s"] <= fresh:
             g = ref["bpm"]
-    if a is not None and g is not None:
-        diff = a - g
-        if abs(diff) <= AGREE_BPM:
-            return {"bpm": int(round((a + g) / 2)), "source": "both", "agreement": "agree",
-                    "diff": diff, "note": "AirPods and Garmin agree"}
-        return {"bpm": g, "source": "garmin", "agreement": "disagree", "diff": diff,
-                "note": f"AirPods differ by {diff:+d} bpm, using the Garmin"}
+    if a_live and a is not None:
+        return {"bpm": a, "source": "airpods", "other": g, "note": "AirPods, head still"}
     if g is not None:
-        why = "AirPods paused while moving" if air_state == "moving" else "AirPods not reading yet"
-        return {"bpm": g, "source": "garmin", "agreement": None, "diff": None, "note": f"Garmin only: {why}"}
+        why = {"moving": "you are moving", "no_data": "AirPods not connected"}.get(air_state, "AirPods signal unclear")
+        return {"bpm": g, "source": "garmin", "other": None, "note": f"Garmin, {why}"}
     if a is not None:
-        return {"bpm": a, "source": "airpods", "agreement": None, "diff": None,
-                "note": "AirPods only: no live Garmin reading"}
-    return {"bpm": None, "source": None, "agreement": None, "diff": None, "note": "No heart rate yet"}
+        return {"bpm": a, "source": "airpods", "other": None, "note": "AirPods, last reading (no Garmin)"}
+    return {"bpm": None, "source": None, "other": None, "note": "No heart rate yet"}
 
 
 class LiveState:

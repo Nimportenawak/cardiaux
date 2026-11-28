@@ -78,3 +78,11 @@ button:disabled{opacity:.5;cursor:default}
 #cmpChart{width:100%;height:clamp(110px,14vh,220px);margin-top:.3em}
 .k{display:inline-block;width:.9em;height:3px;vertical-align:middle;margin:0 .3em 0 .9em}
 .k.ap{background:var(--acc)}.k.gm{background:var(--bad)}.k.fu{background:#f5d76e}
+/* simple mode (default): one heart-rate number; add ?details to the URL for per-beat and average */
+body.simple .ecg-bpm:not(.fused), body.simple .beats, body.simple .ecg-status, body.simple .cmp, body.simple .hr-card{display:none}
+@media (min-width:901px){body.simple .grid{grid-template-areas:"ecg ecg" "head chart" "stats stats"}}
+@media (max-width:900px){body.simple .grid{grid-template-areas:"ecg" "head" "chart" "stats"}}
+.ecg-bpm.fused .big{font-size:clamp(72px,10vw,200px)}
+.src{display:inline-block;align-self:flex-start;margin:.2em 0;padding:.2em .8em;border-radius:999px;font-weight:700;font-size:clamp(14px,1.3vw,24px);border:1px solid var(--line)}
+.src.airpods{color:var(--acc);border-color:var(--acc)}
+.src.garmin{color:var(--bad);border-color:var(--bad)}
