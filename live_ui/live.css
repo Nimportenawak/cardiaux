@@ -66,3 +66,5 @@ button:disabled{opacity:.5;cursor:default}
 .ecg-note{color:var(--dim);font-size:clamp(11px,.9vw,16px);margin:.4em 0 0}
 @media (prefers-reduced-motion:reduce){.heart{transition:none}}
 @media (max-width:900px){.grid{grid-template-columns:1fr;grid-template-areas:"ecg" "head" "chart" "stats" "hr";grid-template-rows:auto}}
+.ecg-card.paused #ecg{opacity:.35;transition:opacity .4s}
+.ecg-card.paused .ecg-bpm .big{color:var(--dim)}

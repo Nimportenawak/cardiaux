@@ -13,14 +13,9 @@
   var hr = null, garmin = null, lastPulseT = 0;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var STATUS = {
-    ok: 'Measuring, signal good',
-    ok_holding: 'Holding last value, signal briefly unclear',
-    measuring: 'Collecting 10 s of signal...',
-    hold_still: 'Hold your head still to read the heartbeat',
-    low_quality: 'Signal unclear, hold still',
-    no_data: 'Waiting for AirPods'
-  };
+  var STILL_NEEDED_S = 10; // the estimator needs ~10 s of stillness before beats appear
+  var air = null;            // latest d.airpods
+  var shown = null;          // {bpm, t}: the beat currently displayed (never an average)
 
   window.addEventListener('live-data', function (e) {
     var d = e.detail || {};
@@ -29,6 +24,7 @@
       offset = offset === null ? o : offset * 0.9 + o * 0.1;
     }
     hr = d.airpods_hr || null;
+    air = d.airpods || null;
     garmin = d.hr && typeof d.hr.bpm === 'number' ? d.hr.bpm : null;
     if (hr && Array.isArray(hr.beats)) {
       var last = beats.length ? beats[beats.length - 1].t : -1;
@@ -42,18 +38,33 @@
   });
 
   function instBpm(b) { return typeof b.ibi_ms === 'number' && b.ibi_ms > 0 ? Math.round(60000 / b.ibi_ms) : null; }
-  function hasRecentBeat() {
-    var nowS = Date.now() / 1000 + (offset || 0);
-    return beats.length && nowS - beats[beats.length - 1].t < 4;
+
+  function agoText(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return sec < 60 ? sec + ' s ago' : Math.floor(sec / 60) + ' min ago';
   }
 
   function renderText() {
-    var bpm = hr && typeof hr.bpm === 'number' ? hr.bpm : null;
-    if (bpm === null && !hasRecentBeat()) $('apBpm').textContent = '--';
-    $('apAvg').textContent = bpm === null ? '' : '10 s average ' + bpm + ' bpm';
-    $('apStatus').textContent = STATUS[(hr && hr.status) || 'no_data'] || '';
-    $('apDelta').textContent = (bpm !== null && garmin !== null)
-      ? 'Garmin ' + garmin + ' bpm, difference ' + (bpm - garmin > 0 ? '+' : '') + (bpm - garmin) : '';
+    var nowS = Date.now() / 1000 + (offset || 0);
+    var fresh = shown && nowS - shown.t < 3;          // a beat in the last 3 s
+    $('apBpm').textContent = fresh ? String(shown.bpm) : '--';
+    var card = cv.closest('.ecg-card');
+    var status, note = '';
+    if (!air || !air.connected || air.state === 'no_data') {
+      status = 'Waiting for AirPods';
+    } else if (air.state === 'moving' || (hr && hr.status === 'hold_still')) {
+      status = 'Moving. Hold still to see your heartbeat';
+    } else if (fresh) {
+      status = 'Live, beat by beat';
+    } else {
+      var wait = Math.ceil(STILL_NEEDED_S - (air.still_seconds || 0));
+      status = wait > 0 ? 'Stay still, first beat in about ' + wait + ' s' : 'Reading your heartbeat...';
+    }
+    if (!fresh && shown) note = 'Last beat ' + shown.bpm + ' bpm, ' + agoText(nowS - shown.t);
+    if (card) card.classList.toggle('paused', !fresh);
+    $('apStatus').textContent = status;
+    $('apAvg').textContent = note;
+    $('apDelta').textContent = garmin !== null ? 'Reference: Garmin ' + garmin + ' bpm' : '';
     var list = $('beatList');
     while (list.firstChild) list.removeChild(list.firstChild);
     beats.slice(-8).reverse().forEach(function (b, i) {
@@ -143,7 +154,7 @@
           if (beats[j].t > lastPulseT && nowS - beats[j].t < 0.3) {
             lastPulseT = beats[j].t;
             var ibj = instBpm(beats[j]);
-            if (ibj !== null) $('apBpm').textContent = String(ibj);
+            if (ibj !== null) { shown = { bpm: ibj, t: beats[j].t }; renderText(); }
             var heart = $('heart');
             heart.classList.add('beat');
             setTimeout(function () { heart.classList.remove('beat'); }, 140);
@@ -155,4 +166,5 @@
     window.requestAnimationFrame(frame);
   }
   window.requestAnimationFrame(frame);
+  setInterval(renderText, 500);
 })();
