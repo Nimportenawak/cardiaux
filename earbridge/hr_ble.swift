@@ -10,12 +10,14 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private let scanOnly: Bool
+    private let nameFilter: String?   // only connect to devices whose name contains this (case-insensitive)
     private var seen = Set<UUID>()
     var onBPM: ((Int, String) -> Void)?
     var onState: ((String) -> Void)?
 
-    init(scanOnly: Bool = false) {
+    init(scanOnly: Bool = false, nameFilter: String? = nil) {
         self.scanOnly = scanOnly
+        self.nameFilter = nameFilter?.lowercased()
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
     }
@@ -27,7 +29,7 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             // Already-connected monitors (paired by the system) do not advertise.
             for p in c.retrieveConnectedPeripherals(withServices: [Self.hrService]) {
                 onState?("Found connected heart-rate device: \(p.name ?? "unnamed")")
-                if !scanOnly { connect(p) }
+                if !scanOnly && matches(p.name) { connect(p) }
             }
             c.scanForPeripherals(withServices: [Self.hrService],
                                  options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
@@ -44,8 +46,15 @@ final class HeartRateClient: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard seen.insert(p.identifier).inserted else { return }
         let name = p.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? "unnamed"
-        onState?("Heart-rate broadcaster found: \(name) (RSSI \(RSSI))")
-        if !scanOnly && peripheral == nil { connect(p) }
+        let ok = matches(name)
+        onState?("Heart-rate broadcaster found: \(name) (RSSI \(RSSI))" + (ok ? "" : " - ignored, name does not match"))
+        if !scanOnly && ok && peripheral == nil { connect(p) }
+    }
+
+    private func matches(_ name: String?) -> Bool {
+        guard let f = nameFilter else { return true }
+        let n = (name ?? "").lowercased()
+        return f.split(separator: "|").contains { n.contains($0) }   // "venu|garmin" = either
     }
 
     private func connect(_ p: CBPeripheral) {

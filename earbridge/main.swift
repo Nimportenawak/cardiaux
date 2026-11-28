@@ -84,7 +84,9 @@ func runStream() -> Never {
     var lastHRPost = Date.distantPast
     var lastBPM = 0
     if args.contains("--garmin") {
-        let c = HeartRateClient()
+        // Default to Garmin devices only; override with --hr-name <text>, or --hr-name any.
+        let filter = argValue("--hr-name") ?? "venu|garmin"
+        let c = HeartRateClient(nameFilter: filter == "any" ? nil : filter)
         c.onState = { print("[garmin] \($0)") }
         c.onBPM = { bpm, _ in
             lastBPM = bpm
