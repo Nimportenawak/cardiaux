@@ -3,12 +3,13 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from backend.routes import agent, checkin, health, insights, live
+from backend.routes import agent, checkin, health, insights, live, ai
 
 app = FastAPI(title="cardiaux", version="0.1.0")
 app.include_router(health.router)
 app.include_router(insights.router)
 app.include_router(live.router)
+app.include_router(ai.router)
 app.include_router(agent.router)
 app.include_router(checkin.router)
 

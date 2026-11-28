@@ -441,7 +441,7 @@
     var all = [];
     var slotList = Array.isArray(c.slots) ? c.slots : [];
     var later = btn("ghost", "Not now");
-    function lock() { all.forEach(function (x) { x.disabled = true; }); }
+    function lock() { all.forEach(function (x) { x.disabled = true; }); card.classList.remove("appt-open"); }
     slotList.forEach(function (s) {
       var label = String(s && s.label != null ? s.label : s);
       var b = btn("btn slot-book", "Yes, book " + label, function () {
@@ -496,7 +496,12 @@
       case "insight": return insightCard(c, false);
       case "advice": return adviceCard(c);
       case "quiet": return quietCard(c);
-      case "appointment": return appointmentCard(c);
+      case "appointment": {
+        if (openAppointment()) return null;   // already one on screen
+        var ac = appointmentCard(c);
+        if (ac) ac.classList.add("appt-open");
+        return ac;
+      }
       case "questions": return questionsCard(c);
       case "plan": return planCard(c);
       case "record": return recordCard(c.text);
@@ -622,8 +627,21 @@
       });
     });
   }
+  // One appointment card per conversation: reuse the open one instead of showing a second.
+  function openAppointment() {
+    var cards = Array.prototype.slice.call(document.querySelectorAll("#thread .appt-open"));
+    return cards.length ? cards[cards.length - 1] : null;
+  }
   function sendIntent(intent, label) {
     if (busy) return;
+    if (intent === "book") {
+      var open = openAppointment();
+      if (open) {
+        open.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        open.classList.remove("appt-flash"); void open.offsetWidth; open.classList.add("appt-flash");
+        return;
+      }
+    }
     history.push({ role: "user", content: label });
     addUser(label);
     sendToAgent(null, { intent: intent });
@@ -761,7 +779,7 @@
       var row = el("div", "hc-part");
       var lab = el("div", "hc-pl");
       lab.appendChild(el("span", null, p.label));
-      lab.appendChild(el("b", null, "\u2212" + Math.round(p.lost) + " of " + Math.round(p.max)));
+      lab.appendChild(el("b", null, Math.round(p.lost) ? "lost " + Math.round(p.lost) + " of " + Math.round(p.max) : "full " + Math.round(p.max) + " of " + Math.round(p.max)));
       row.appendChild(lab);
       var bar = el("div", "hc-bar");
       var fill = el("i");
@@ -1016,6 +1034,36 @@
   });
   document.addEventListener("click", closeMenu);
 
+  // Proof for the judges: which model answered, through which gateway, and credits left.
+  function aiSheet() {
+    closeMenu();
+    var body = openSheet("Claude via Qovery");
+    body.appendChild(el("p", "note", "Checking the gateway…"));
+    api("/ai/status?check=true").then(function (r) {
+      body.textContent = "";
+      var c = (r && r.credits) || {};
+      var rows = [
+        ["Gateway", r.gateway_host || "-", r.via_qovery ? "Qovery AI gateway" : ""],
+        ["Model", r.model_served || r.model_requested || "-", r.provider || ""],
+        ["Credits left", c.left_usd != null ? "$" + c.left_usd.toFixed(2) + " of $" + (c.budget_usd || 0).toFixed(0) : "-",
+          c.answers_left_estimate != null ? "about " + c.answers_left_estimate.toLocaleString("en-GB") + " answers" : ""],
+        ["Last call", r.last_call_at ? new Date(r.last_call_at * 1000).toLocaleTimeString("en-GB") : "-", r.last_call_id ? "id " + String(r.last_call_id).slice(0, 8) : ""],
+        ["Calls since start", String(r.calls_since_start || 0), r.last_call_cost_usd != null ? "last one $" + r.last_call_cost_usd : ""]
+      ];
+      rows.forEach(function (x) {
+        var row = el("div", "ai-row");
+        row.appendChild(el("span", "ai-k", x[0]));
+        var v = el("span", "ai-v");
+        v.appendChild(el("b", null, x[1]));
+        if (x[2]) v.appendChild(el("small", null, x[2]));
+        row.appendChild(v);
+        body.appendChild(row);
+      });
+      body.appendChild(el("p", "note", (c.enough_for_demo ? "Enough credit for the demo. " : "Low credit. ") +
+        "Values come from the gateway's own response headers on a real Claude call. The key is never shown."));
+    }).catch(function () { body.textContent = ""; body.appendChild(el("p", "note", "Couldn't reach the gateway right now.")); });
+  }
+
   function openSheet(title) {
     closeMenu();
     $("sheet-title").textContent = title;
@@ -1185,6 +1233,7 @@
   $("menu-scenarios").addEventListener("click", scenariosSheet);
   $("menu-memory").addEventListener("click", memorySheet);
   $("menu-activity").addEventListener("click", activitySheet);
+  $("menu-ai").addEventListener("click", aiSheet);
   $("menu-checkup").addEventListener("click", startCheckup);
   $("cmd-btn").addEventListener("click", ideasSheet);
 

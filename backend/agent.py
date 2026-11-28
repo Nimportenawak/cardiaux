@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from anthropic import Anthropic
 
-from backend import mo_content
+from backend import ai_proof, mo_content
 from backend.config import Settings
 
 log = logging.getLogger("cardiaux.agent")
@@ -315,7 +315,7 @@ def nudge(settings: Settings, client=None) -> dict:
         client = make_client(settings)
     if client is not None:
         try:
-            r = client.messages.create(
+            r = ai_proof.create(client, settings.ai_base_url,
                 model=NUDGE_MODEL,
                 max_tokens=200,
                 system=(
@@ -485,7 +485,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
                 kwargs = dict(model=CHAT_MODEL, max_tokens=MAX_TOKENS, system=system, messages=convo)
                 if rounds < MAX_TOOL_ROUNDS:
                     kwargs["tools"] = TOOLS
-                r = client.messages.create(**kwargs)
+                r = ai_proof.create(client, settings.ai_base_url, **kwargs)
                 uses = [b for b in r.content if getattr(b, "type", "") == "tool_use"]
                 if not uses or rounds >= MAX_TOOL_ROUNDS:
                     reply = _text_of(r.content)

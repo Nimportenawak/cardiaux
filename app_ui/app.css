@@ -441,3 +441,53 @@ circle.hc-dot[opacity] { animation-name: hcHalo; }
 .conv-txt > span:first-child { font-weight: 600; color: #1F2229; }
 .conv-p { display: block; color: #8A8F9A; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .conv-cur { outline: 1.5px solid #1F2229; }
+
+/* ===== v53: the onboarding's design language across the whole app =====
+   white, dark ink, solid dark buttons, flat cards with hairline borders, no glow, no tilt.
+   Red, amber and green are kept only for health meaning. */
+:root { --ink: #1F2229; --ink-2: #5C5F69; --muted: #8A8F9A; --hair: #ECEEF2; --blue: #1F2229; --blue-d: #1F2229; }
+body, .app, .app[data-status] { background: #fff !important; --tint: #fff !important; }
+.tint, .tint::after { background: #fff !important; }
+.top { border-bottom: 1px solid transparent; }
+#stamp { color: var(--muted); }
+
+/* text */
+.msg.assistant { color: var(--ink); }
+.intro-h { font-size: 22px !important; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.intro-d { color: var(--ink-2); }
+
+/* user bubble: dark ink, like the primary button */
+.bubble { background: var(--ink); color: #fff; border-radius: 18px; }
+
+/* buttons */
+.btn, .slot-book, .hc-go, .onb-cta { background: var(--ink) !important; color: #fff !important; border: 0; border-radius: 14px !important; box-shadow: none !important; font-weight: 600; }
+.hc-go { padding: 15px 22px; font-size: 16.5px; }
+.ghost, .act-btn, .slot, .more, .link { border-radius: 12px !important; box-shadow: none !important; }
+.act-btn, .ghost { background: #fff !important; border: 1px solid #DADEE5 !important; color: var(--ink) !important; }
+.slot.sel { border-color: var(--ink) !important; color: var(--ink) !important; background: #fff !important; }
+.link, .more { color: var(--ink) !important; text-decoration: underline; text-underline-offset: 3px; }
+.send { background: var(--ink) !important; border-radius: 12px !important; }
+.cmd { background: #F2F3F5 !important; border-radius: 12px !important; }
+.composer input, #input { background: #F2F3F5 !important; border-radius: 14px !important; }
+
+/* cards: flat with hairline borders */
+.card, .bigchart-panel, .sheet-panel, .checkup, .app > .checkup, .hc-card, .checkin-card {
+  box-shadow: none !important; border: 1px solid var(--hair) !important; border-radius: 16px !important; background: #fff !important; }
+.spark { transform: none !important; box-shadow: none !important; border: 1px solid var(--hair) !important; border-radius: 16px !important; }
+.spark:hover, .spark:focus-visible { transform: none !important; box-shadow: none !important; border-color: #C9CED6 !important; }
+.idea-row, .conv-row { background: #fff !important; border: 1px solid var(--hair) !important; border-radius: 12px !important; }
+.conv-cur { outline: none !important; border-color: var(--ink) !important; }
+.tools .tool { background: #F4F5F7 !important; border-radius: 10px !important; color: var(--ink-2) !important; }
+
+/* small labels in the onboarding's style */
+.conv-h, .eyebrow, .hc-t { letter-spacing: .08em; }
+.hc-chip.risk { border-radius: 10px; }
+
+/* v54: Claude via Qovery proof sheet */
+.ai-row { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 11px 0; border-bottom: 1px solid #ECEEF2; font-size: 14.5px; }
+.ai-k { color: #8A8F9A; }
+.ai-v b { display: block; color: #1F2229; font-weight: 600; overflow-wrap: anywhere; }
+.ai-v small { color: #8A8F9A; font-size: 12.5px; }
+
+.appt-flash { animation: apptFlash .9s ease; }
+@keyframes apptFlash { 0% { border-color: #1F2229; } 100% { border-color: #ECEEF2; } }
