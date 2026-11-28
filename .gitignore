@@ -51,3 +51,7 @@ models/
 *.zip
 *.pdf
 earbridge/build/
+
+# Thryve synthetic dataset: hackathon use only, never commit or publish (LICENSE.txt)
+data/hackathon_thryve_wearable_data_1k/
+hackathon_thryve_wearable_data_1k*

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AirPods Pro 2 Live</title>
-<link rel="stylesheet" href="live.css">
+<title>Cardiaux Live</title>
+<link rel="stylesheet" href="live.css?v=50">
 </head>
-<body>
+<body class="simple">
 <header class="top">
   <div class="title">
-    <h1>AirPods Pro 2 <span>Live heartbeat</span></h1>
+    <h1>Cardiaux <span>Live heartbeat</span></h1>
     <p>Heartbeat estimated from tiny head vibrations picked up by the AirPods motion sensor. Experimental, not a medical device. The Garmin is the reference.</p>
   </div>
   <div id="badge" class="badge off"><i></i><b id="badgeText">Disconnected</b></div>
@@ -18,6 +18,12 @@
 <main class="grid">
   <section class="card ecg-card">
     <div class="ecg-head">
+      <div class="ecg-bpm fused">
+        <span class="lbl">Heart rate</span>
+        <div><span class="big" id="fusedBpm">--</span><span class="unit">bpm</span></div>
+        <span class="src" id="fusedSrc">&nbsp;</span>
+        <span class="unit" id="fusedNote">No heart rate yet</span>
+      </div>
       <div class="ecg-bpm">
         <span class="lbl">This beat</span>
         <div><span class="big" id="apBpm">--</span><span class="unit">bpm</span><span id="heart" class="heart" aria-hidden="true">&#9829;</span></div>
@@ -38,6 +44,10 @@
       </div>
     </div>
     <canvas id="ecg" width="1600" height="300"></canvas>
+    <div class="cmp">
+      <span class="lbl">AirPods vs Garmin, last 2 min <small><i class="k ap"></i>AirPods <i class="k gm"></i>Garmin <i class="k fu"></i>shown</small></span>
+      <canvas id="cmpChart" width="1600" height="220"></canvas>
+    </div>
     <p class="ecg-note">ECG-style animation timed to the heartbeats detected by the AirPods. It is not an electrocardiogram. Bottom trace: the measured heartbeat vibration envelope.</p>
   </section>
   <section class="card head-card">
@@ -73,7 +83,8 @@
     <p class="msg" id="hrMsg" role="status"></p>
   </section>
 </main>
-<script src="ecg.js"></script>
-<script src="live.js"></script>
+<script src="ecg.js?v=50"></script>
+<script src="compare.js?v=50"></script>
+<script src="live.js?v=50"></script>
 </body>
 </html>

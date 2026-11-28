@@ -1,0 +1,38 @@
+{
+ "name": "Tom",
+ "age": 45,
+ "sex": "male",
+ "flags": {
+  "beta_blocker": false,
+  "rate_lowering": false,
+  "heart_failure": false,
+  "af": false,
+  "pacemaker": false,
+  "diabetes": false,
+  "pregnancy": false,
+  "rate_raising": false,
+  "heart_condition": false,
+  "high_bp": false,
+  "high_cholesterol": false
+ },
+ "risk": {
+  "smoker": false,
+  "ex_smoker_quit_year": 2023,
+  "family_early_heart_disease": true,
+  "alcohol_units_week": 10
+ },
+ "story": {
+  "family": "father heart attack at 52",
+  "medicines": "none",
+  "work": "night shifts this week",
+  "diet": "vegetarian",
+  "exercise_minutes_per_day": 20,
+  "gym": false,
+  "cook_minutes": 15
+ },
+ "emergency_contact": {
+  "name": "Sarah",
+  "relation": "partner",
+  "phone": "+33612345678"
+ }
+}

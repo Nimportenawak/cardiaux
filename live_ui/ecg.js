@@ -100,7 +100,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       // grid
-      ctx.strokeStyle = 'rgba(61,220,151,0.08)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(31,34,41,0.10)'; ctx.lineWidth = 1;
       for (var gx = 0; gx < w; gx += 24) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
       for (var gy = 0; gy < h; gy += 24) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
 
@@ -119,21 +119,21 @@
         var yy = base - y * amp;
         if (px === 0) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
       }
-      ctx.strokeStyle = '#3ddc97'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-      ctx.shadowColor = '#3ddc97'; ctx.shadowBlur = reduce ? 0 : 8; ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#2B2E36'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
+      ctx.stroke();
 
       // print each spike's own heart rate above its R peak
       ctx.font = '600 ' + Math.max(12, Math.round(h * 0.07)) + 'px -apple-system, sans-serif';
-      ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef9';
+      ctx.textAlign = 'center'; ctx.fillStyle = '#1F2229';
       beats.forEach(function (b) {
         var ib = instBpm(b);
-        if (ib === null || b.t < t0 || b.t > nowS) return;
+        if (ib === null || b.t < t0 || b.t > nowS || document.body.classList.contains('simple')) return;
         ctx.fillText(String(ib), ((b.t - t0) / SPAN_S) * w, base - amp - 6);
       });
 
       // measured vibration envelope (bottom strip)
       var top = ecgH + 6, sh = h - top - 4;
-      ctx.fillStyle = 'rgba(76,201,240,0.06)'; ctx.fillRect(0, top, w, sh);
+      ctx.fillStyle = 'rgba(31,34,41,0.04)'; ctx.fillRect(0, top, w, sh);
       if (wave && sh > 10) {
         ctx.beginPath();
         var started = false;
@@ -143,10 +143,10 @@
           var x = ((tk - t0) / SPAN_S) * w, yv = top + sh - wave.v[k] * sh;
           if (!started) { ctx.moveTo(x, yv); started = true; } else ctx.lineTo(x, yv);
         }
-        ctx.strokeStyle = '#4cc9f0'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = '#2B2E36'; ctx.lineWidth = 1.5; ctx.stroke();
       }
       // beat markers
-      ctx.fillStyle = '#ff5d6c';
+      ctx.fillStyle = '#D64545';
       beats.forEach(function (b) {
         if (b.t < t0 || b.t > nowS) return;
         var bx = ((b.t - t0) / SPAN_S) * w;

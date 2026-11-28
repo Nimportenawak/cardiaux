@@ -10,6 +10,7 @@ COPY backend/ backend/
 COPY demo_fixtures/ demo_fixtures/
 COPY live_ui/ live_ui/
 COPY pitch/ pitch/
+COPY app_ui/ app_ui/
 
 RUN useradd --create-home appuser
 USER appuser

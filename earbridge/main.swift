@@ -2,7 +2,8 @@ import Foundation
 import CoreMotion
 
 // EarBridge: --capture (default) records 60 s of AirPods motion to CSV;
-// --stream --url <base> --token <token> posts live samples to the backend.
+// --stream --url <base> --token <token> [--garmin] posts live samples to the backend;
+// --garmin also forwards a Bluetooth heart-rate broadcast; --hr-scan lists broadcasters.
 let args = CommandLine.arguments
 func argValue(_ name: String) -> String? {
     guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
@@ -10,8 +11,23 @@ func argValue(_ name: String) -> String? {
 }
 setvbuf(stdout, nil, _IOLBF, 0)
 
+if args.contains("--hr-scan") {
+    runHRScan()
+}
 if args.contains("--stream") {
     runStream()
+}
+
+/// --hr-scan: list Bluetooth heart-rate broadcasters for 30 s and print any readings.
+func runHRScan() -> Never {
+    let hr = HeartRateClient(scanOnly: true)
+    hr.scanAll = args.contains("--all")
+    hr.onState = { print($0) }
+    hr.onBPM = { bpm, name in print("HR \(bpm) bpm from \(name)") }
+    print("Scanning 30 s. On the Garmin, switch on Broadcast Heart Rate.")
+    Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { _ in print("Scan done."); exit(0) }
+    withExtendedLifetime(hr) { RunLoop.main.run() }   // keep the Bluetooth client alive
+    exit(0)
 }
 
 func runStream() -> Never {
@@ -64,6 +80,31 @@ func runStream() -> Never {
     }
     print("Streaming to \(baseURL). Allow the Motion permission prompt if shown.")
 
+    // --garmin: also read a Bluetooth heart-rate broadcast and post it to /live/hr (max 1/s).
+    var hrClient: HeartRateClient? = nil
+    var lastHRPost = Date.distantPast
+    var lastBPM = 0
+    if args.contains("--garmin") {
+        // Default to Garmin devices only; override with --hr-name <text>, or --hr-name any.
+        // --hr-id <uuid> pins one exact device (find it with --hr-scan). Without it, only devices
+        // named Venu/Garmin are accepted (override with --hr-name <text>|any).
+        let filter = argValue("--hr-name") ?? "venu|garmin"
+        let pinned = argValue("--hr-id").flatMap { UUID(uuidString: $0) }
+        if argValue("--hr-id") != nil && pinned == nil { print("ERROR: --hr-id is not a valid UUID"); exit(64) }
+        print(pinned != nil ? "[garmin] pinned to device \(pinned!.uuidString)" : "[garmin] not pinned: accepting devices named \(filter)")
+        let c = HeartRateClient(nameFilter: filter == "any" ? nil : filter, pinnedID: pinned)
+        c.onState = { print("[garmin] \($0)") }
+        c.onBPM = { bpm, _ in
+            lastBPM = bpm
+            guard Date().timeIntervalSince(lastHRPost) >= 1, (30...220).contains(bpm),
+                  let req = makeRequest("/live/hr", ["bpm": bpm, "source": "garmin-ble"]) else { return }
+            lastHRPost = Date()
+            session.dataTask(with: req) { _, _, _ in }.resume()
+        }
+        hrClient = c
+    }
+    _ = hrClient
+
     mgr.startDeviceMotionUpdates(to: OperationQueue.main) { motion, error in
         if let error = error { print("ERROR: \(error.localizedDescription)"); return }
         guard let m = motion else { return }
@@ -103,9 +144,9 @@ func runStream() -> Never {
         let hz = received - receivedAtLastLine
         receivedAtLastLine = received
         if !firstSample { print("Waiting for AirPods motion data... sent=\(sent) failed=\(failed) last_http=\(lastStatus)"); return }
-        print("rate=\(hz) Hz sent=\(sent) failed=\(failed) last_http=\(lastStatus)")
+        print("rate=\(hz) Hz sent=\(sent) failed=\(failed) last_http=\(lastStatus)" + (lastBPM > 0 ? " garmin=\(lastBPM)" : ""))
     }
-    RunLoop.main.run()
+    withExtendedLifetime((hrClient, delegate, mgr)) { RunLoop.main.run() }   // keep clients alive
     exit(0)
 }
 

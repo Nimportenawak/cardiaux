@@ -105,7 +105,7 @@
     points.forEach(function (q) { if (q.v > max) max = q.v; });
     max *= 1.15;
     ctx.font = '12px sans-serif';
-    ctx.fillStyle = '#8a98b0'; ctx.strokeStyle = '#222d3f'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#8A8F9A'; ctx.strokeStyle = '#ECEEF2'; ctx.lineWidth = 1;
     for (var i = 0; i <= 4; i++) {
       var y = padT + ch - (ch * i / 4);
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
@@ -119,7 +119,7 @@
     // 0.02 g still threshold
     if (0.02 < max) {
       var ty = padT + ch - ch * 0.02 / max;
-      ctx.setLineDash([4, 4]); ctx.strokeStyle = '#3ddc97';
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = '#A3A9B4';
       ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(w - padR, ty); ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -130,7 +130,7 @@
       var yy = padT + ch - ch * Math.min(q.v / max, 1);
       if (k === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
     });
-    ctx.strokeStyle = '#4cc9f0'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = '#2B2E36'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
   }
   window.addEventListener('resize', draw);
 

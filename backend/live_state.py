@@ -102,6 +102,37 @@ def compute_airpods(samples, now: float, status_connected: bool,
     }
 
 
+GARMIN_FRESH_S = 5.0     # a Bluetooth reading older than this is not live
+MANUAL_FRESH_S = 120.0   # a typed-in reading counts for two minutes
+
+
+def fuse_hr(airpods_hr: dict, ref: Optional[dict], air_state: str) -> dict:
+    """One heart rate, from one sensor at a time (never mixed).
+
+    AirPods while they are reading (head still, signal good); the Garmin as soon as the
+    AirPods pause (moving, unclear signal); the last AirPods value if no Garmin is live.
+    The other sensor's value is reported as "other" so a disagreement stays visible.
+    """
+    a_live = airpods_hr.get("status") == "ok" and air_state == "still"
+    a = airpods_hr.get("bpm")
+    g = None
+    if ref:
+        fresh = GARMIN_FRESH_S if ref["source"] == "garmin-ble" else MANUAL_FRESH_S
+        if ref["age_s"] <= fresh:
+            g = ref["bpm"]
+    if a_live and a is not None:
+        return {"bpm": a, "source": "airpods", "other": g, "note": "AirPods, head still"}
+    if g is not None:
+        why = {"moving": "you are moving", "no_data": "AirPods not connected"}.get(air_state, "AirPods signal unclear")
+        return {"bpm": g, "source": "garmin", "other": None, "note": f"Garmin, {why}"}
+    if a is not None:
+        return {"bpm": a, "source": "airpods", "other": None, "note": "AirPods, last reading (no Garmin)"}
+    note = {"moving": "Hold still to read your heartbeat",
+            "still": "Reading your heartbeat, stay still about 10 s",
+            "no_data": "AirPods not connected"}.get(air_state, "No heart rate yet")
+    return {"bpm": None, "source": None, "other": None, "note": note}
+
+
 class LiveState:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -159,7 +190,8 @@ class LiveState:
             airpods_hr = self._hr_est.result(now) if air["connected"] else {
                 "bpm": None, "status": "no_data", "windows": 0,
                 "method": "airpods-motion-experimental", "beats": [], "wave": None}
-        return {"server_time": now, "airpods": air, "hr": hr, "airpods_hr": airpods_hr}
+        fused = fuse_hr(airpods_hr, hr, air["state"])
+        return {"server_time": now, "airpods": air, "hr": hr, "airpods_hr": airpods_hr, "fused": fused}
 
 
 state = LiveState()
