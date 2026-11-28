@@ -41,9 +41,16 @@
     renderText();
   });
 
+  function instBpm(b) { return typeof b.ibi_ms === 'number' && b.ibi_ms > 0 ? Math.round(60000 / b.ibi_ms) : null; }
+  function hasRecentBeat() {
+    var nowS = Date.now() / 1000 + (offset || 0);
+    return beats.length && nowS - beats[beats.length - 1].t < 4;
+  }
+
   function renderText() {
     var bpm = hr && typeof hr.bpm === 'number' ? hr.bpm : null;
-    $('apBpm').textContent = bpm === null ? '--' : String(bpm);
+    if (bpm === null && !hasRecentBeat()) $('apBpm').textContent = '--';
+    $('apAvg').textContent = bpm === null ? '' : '10 s average ' + bpm + ' bpm';
     $('apStatus').textContent = STATUS[(hr && hr.status) || 'no_data'] || '';
     $('apDelta').textContent = (bpm !== null && garmin !== null)
       ? 'Garmin ' + garmin + ' bpm, difference ' + (bpm - garmin > 0 ? '+' : '') + (bpm - garmin) : '';
@@ -53,7 +60,9 @@
       var li = document.createElement('li');
       if (i === 0) li.className = 'new';
       var strong = document.createElement('b');
-      strong.textContent = typeof b.ibi_ms === 'number' ? b.ibi_ms + ' ms' : 'first';
+      var ib = instBpm(b);
+      strong.textContent = ib === null ? 'first' : ib + ' bpm';
+      li.title = typeof b.ibi_ms === 'number' ? b.ibi_ms + ' ms since previous beat' : '';
       li.appendChild(strong);
       li.appendChild(document.createTextNode(' / ' + (typeof b.accel_mg === 'number' ? b.accel_mg.toFixed(1) : '-') + ' mg'));
       list.appendChild(li);
@@ -82,7 +91,7 @@
 
       var nowS = Date.now() / 1000 + (offset || 0) - DELAY_S;
       var t0 = nowS - SPAN_S;
-      var ecgH = h * 0.68, base = ecgH * 0.72, amp = ecgH * 0.6;
+      var ecgH = h * 0.68, base = ecgH * 0.8, amp = ecgH * 0.55;
       // ECG-style trace
       ctx.beginPath();
       for (var px = 0; px <= w; px += 2) {
@@ -97,6 +106,15 @@
       }
       ctx.strokeStyle = '#3ddc97'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
       ctx.shadowColor = '#3ddc97'; ctx.shadowBlur = reduce ? 0 : 8; ctx.stroke(); ctx.shadowBlur = 0;
+
+      // print each spike's own heart rate above its R peak
+      ctx.font = '600 ' + Math.max(12, Math.round(h * 0.07)) + 'px -apple-system, sans-serif';
+      ctx.textAlign = 'center'; ctx.fillStyle = '#e8eef9';
+      beats.forEach(function (b) {
+        var ib = instBpm(b);
+        if (ib === null || b.t < t0 || b.t > nowS) return;
+        ctx.fillText(String(ib), ((b.t - t0) / SPAN_S) * w, base - amp - 6);
+      });
 
       // measured vibration envelope (bottom strip)
       var top = ecgH + 6, sh = h - top - 4;
@@ -124,6 +142,8 @@
         if (beats[j].t <= nowS) {
           if (beats[j].t > lastPulseT && nowS - beats[j].t < 0.3) {
             lastPulseT = beats[j].t;
+            var ibj = instBpm(beats[j]);
+            if (ibj !== null) $('apBpm').textContent = String(ibj);
             var heart = $('heart');
             heart.classList.add('beat');
             setTimeout(function () { heart.classList.remove('beat'); }, 140);
