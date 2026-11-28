@@ -110,7 +110,11 @@ func runStream() -> Never {
 }
 
 // --- capture mode ---
-let duration: TimeInterval = 60
+// --seconds N overrides the 60 s default (for long validation captures).
+let duration: TimeInterval = {
+    if let i = args.firstIndex(of: "--seconds"), i + 1 < args.count, let v = Double(args[i + 1]), v > 0 { return v }
+    return 60
+}()
 let captureDir = (Bundle.main.object(forInfoDictionaryKey: "EBCaptureDir") as? String)
     ?? FileManager.default.currentDirectoryPath + "/captures"
 try? FileManager.default.createDirectory(atPath: captureDir, withIntermediateDirectories: true)

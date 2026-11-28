@@ -9,13 +9,29 @@
 <body>
 <header class="top">
   <div class="title">
-    <h1>AirPods Pro 2 <span>Live motion</span></h1>
-    <p>Head motion from the AirPods sensors. Heart rate comes from the Garmin, not the AirPods.</p>
+    <h1>AirPods Pro 2 <span>Live heartbeat</span></h1>
+    <p>Heartbeat estimated from tiny head vibrations picked up by the AirPods motion sensor. Experimental, not a medical device. The Garmin is the reference.</p>
   </div>
   <div id="badge" class="badge off"><i></i><b id="badgeText">Disconnected</b></div>
 </header>
 
 <main class="grid">
+  <section class="card ecg-card">
+    <div class="ecg-head">
+      <div class="ecg-bpm">
+        <span class="lbl">Heart rate from AirPods</span>
+        <div><span class="big" id="apBpm">--</span><span class="unit">bpm</span><span id="heart" class="heart" aria-hidden="true">&#9829;</span></div>
+        <span class="unit" id="apStatus">Waiting for AirPods</span>
+        <span class="unit" id="apDelta"></span>
+      </div>
+      <div class="beats">
+        <span class="lbl">Each heartbeat <small>interval / head acceleration</small></span>
+        <ol id="beatList"></ol>
+      </div>
+    </div>
+    <canvas id="ecg" width="1600" height="300"></canvas>
+    <p class="ecg-note">ECG-style animation timed to the heartbeats detected by the AirPods. It is not an electrocardiogram. Bottom trace: the measured heartbeat vibration envelope.</p>
+  </section>
   <section class="card head-card">
     <h2>Head orientation</h2>
     <div class="scene"><div id="head" class="head"></div></div>
@@ -39,7 +55,7 @@
   </section>
 
   <section class="card hr-card">
-    <h2>Heart rate <small>from the Garmin, not the AirPods</small></h2>
+    <h2>Reference heart rate <small>Garmin Venu 2</small></h2>
     <div class="hr-val"><span class="big" id="hrBpm">--</span><span class="unit">bpm</span></div>
     <p class="hr-src" id="hrSrc">No heart rate yet</p>
     <form id="hrForm" autocomplete="off">
@@ -49,6 +65,7 @@
     <p class="msg" id="hrMsg" role="status"></p>
   </section>
 </main>
+<script src="ecg.js"></script>
 <script src="live.js"></script>
 </body>
 </html>

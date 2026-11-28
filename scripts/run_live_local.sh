@@ -9,6 +9,8 @@ API=$!
 sleep 3
 open -n --stdout /tmp/earbridge.log --stderr /tmp/earbridge.log earbridge/build/EarBridge.app \
   --args --stream --url http://127.0.0.1:8000 --token "$INGEST_TOKEN"
+sleep 1
+BRIDGE=$(pgrep -nf EarBridge.app/Contents/MacOS/EarBridge)
 echo "Dashboard: http://127.0.0.1:8000/live/   Bridge log: /tmp/earbridge.log"
-trap 'kill $API; pkill -f EarBridge.app/Contents/MacOS/EarBridge' INT TERM EXIT
+trap 'kill $API 2>/dev/null; [ -n "$BRIDGE" ] && kill $BRIDGE 2>/dev/null' INT TERM EXIT
 wait $API

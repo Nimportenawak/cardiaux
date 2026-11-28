@@ -50,6 +50,7 @@
   function onLive(ev) {
     var d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
+    window.dispatchEvent(new CustomEvent('live-data', { detail: d }));
     var a = d.airpods || {};
     if (a.connected && a.state !== 'no_data') setBadge('live', 'Live');
     else if (a.connected || typeof a.last_sample_age_s === 'number') setBadge('nodata', 'No data');

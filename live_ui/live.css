@@ -12,7 +12,7 @@ h1 span{color:var(--acc);font-weight:500}
 .badge.nodata i{background:var(--warn)}
 .badge.live{border-color:var(--ok)}.badge.nodata{border-color:var(--warn)}.badge.off{border-color:var(--bad)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,151,.6)}100%{box-shadow:0 0 0 .8em rgba(61,220,151,0)}}
-.grid{flex:1;display:grid;gap:clamp(12px,1.6vw,28px);grid-template-columns:1fr 2fr;grid-template-areas:"head chart" "stats hr";grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+.grid{flex:1;display:grid;gap:clamp(12px,1.6vw,28px);grid-template-columns:1fr 2fr;grid-template-areas:"ecg ecg" "head chart" "stats hr";grid-template-rows:auto minmax(0,1.1fr) minmax(0,1fr)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,1.6vw,30px);min-width:0;display:flex;flex-direction:column}
 .card h2{margin:0 0 .6em;font-size:clamp(14px,1.2vw,22px);color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
 .card h2 small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:.6em}
@@ -50,3 +50,19 @@ button:disabled{opacity:.5;cursor:default}
 .state-still{color:var(--ok)}.state-moving{color:var(--warn)}.state-no_data{color:var(--dim)}
 @media (max-width:900px){.grid{grid-template-columns:1fr;grid-template-areas:"head" "chart" "stats" "hr";grid-template-rows:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.ecg-card{grid-area:ecg}
+.ecg-head{display:flex;gap:clamp(16px,3vw,60px);align-items:flex-start;flex-wrap:wrap}
+.ecg-bpm{display:flex;flex-direction:column;min-width:14em}
+.ecg-bpm .big{color:var(--ok);font-size:clamp(56px,7vw,140px)}
+.heart{display:inline-block;color:var(--bad);font-size:clamp(28px,3vw,60px);margin-left:.3em;transition:transform .12s ease-out}
+.heart.beat{transform:scale(1.45)}
+.beats{flex:1;min-width:16em}
+.beats ol{list-style:none;margin:.4em 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.beats li{border:1px solid var(--line);border-radius:10px;padding:.35em .7em;font-variant-numeric:tabular-nums;font-size:clamp(12px,1vw,18px);color:var(--dim)}
+.beats li b{color:var(--txt)}
+.beats li.new{border-color:var(--ok);color:var(--txt)}
+#ecg{width:100%;height:clamp(150px,18vh,300px);margin-top:.6em}
+.ecg-note{color:var(--dim);font-size:clamp(11px,.9vw,16px);margin:.4em 0 0}
+@media (prefers-reduced-motion:reduce){.heart{transition:none}}
+@media (max-width:900px){.grid{grid-template-columns:1fr;grid-template-areas:"ecg" "head" "chart" "stats" "hr";grid-template-rows:auto}}

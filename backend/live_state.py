@@ -7,12 +7,15 @@ import threading
 from collections import deque
 from typing import Optional
 
+from backend.hr_estimator import HREstimator
+
 WINDOW_S = 60.0          # ring buffer length
 RATE_WINDOW_S = 2.0      # rate_hz and no_data window
 ACTIVITY_WINDOW_S = 1.0  # RMS window
 STILL_THRESHOLD_G = 0.02
 MAX_RECENT = 10
 MAX_SAMPLES = 12000      # hard cap, safety net
+HR_EVERY_S = 2.0         # recompute AirPods heart rate at most this often
 
 
 def quat_to_euler_deg(qx: float, qy: float, qz: float, qw: float):
@@ -37,6 +40,9 @@ def make_sample(seq: int, d: dict) -> dict:
         "pitch_deg": pitch,
         "roll_deg": roll,
         "yaw_deg": yaw,
+        # raw channels for the heart-rate estimator
+        "ax": d["ax"], "ay": d["ay"], "az": d["az"],
+        "rx": d["rx"], "ry": d["ry"], "rz": d["rz"],
     }
 
 
@@ -108,6 +114,8 @@ class LiveState:
             self._status_connected = True
             self._last_moving_t: Optional[float] = None
             self._hr: Optional[dict] = None
+            self._hr_est = HREstimator()
+            self._hr_est_t = 0.0
 
     def add_samples(self, batch: list) -> int:
         with self._lock:
@@ -143,7 +151,15 @@ class LiveState:
             if self._hr:
                 hr = {"bpm": self._hr["bpm"], "source": self._hr["source"],
                       "age_s": round(max(0.0, now - self._hr["t"]), 1)}
-        return {"server_time": now, "airpods": air, "hr": hr}
+            if not air["connected"]:
+                self._hr_est = HREstimator()
+            elif now - self._hr_est_t >= HR_EVERY_S:
+                self._hr_est_t = now
+                self._hr_est.update(samples, now)
+            airpods_hr = self._hr_est.result(now) if air["connected"] else {
+                "bpm": None, "status": "no_data", "windows": 0,
+                "method": "airpods-motion-experimental", "beats": [], "wave": None}
+        return {"server_time": now, "airpods": air, "hr": hr, "airpods_hr": airpods_hr}
 
 
 state = LiveState()
