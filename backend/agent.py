@@ -8,6 +8,7 @@ import json
 import logging
 import random
 import time
+import uuid
 from datetime import datetime, timedelta
 
 from anthropic import Anthropic
@@ -64,6 +65,79 @@ TOOLS = [
 ]
 
 
+# --- in-process state: pending actions, activity log, memory ---
+_PENDING: dict[str, dict] = {}
+_ACTIVITY: list[dict] = []
+_MEMORY_USER: list[dict] = []
+_FORGOTTEN: set[str] = set()
+_PREF_MARKERS = ("i prefer", "i like", "i don't like", "i dont like", "i usually", "i always", "i never",
+                 "je préfère", "je prefere", "j'aime", "je n'aime pas", "d'habitude")
+NOT_BOOKED_EN = "I will not book anything without your approval."
+NOT_BOOKED_FR = "Je ne réserverai rien sans votre accord."
+
+
+def log_activity(text: str, status: str = "done") -> None:
+    _ACTIVITY.insert(0, {"t": time.time(), "text": text, "status": status})
+    del _ACTIVITY[50:]
+
+
+def remember_preferences(user_text: str) -> None:
+    t = (user_text or "").strip()
+    if t and len(t) <= 200 and any(m in t.lower() for m in _PREF_MARKERS):
+        if not any(i["text"] == t for i in _MEMORY_USER) and len(_MEMORY_USER) < 20:
+            _MEMORY_USER.append({"id": "pref-" + uuid.uuid4().hex[:8], "text": t})
+
+
+def memory_items() -> list[dict]:
+    a = _assess()
+    items = []
+    rng = a.get("usual_range")
+    if rng and len(rng) == 2:
+        items.append({"id": "usual-range", "text": f"Your usual resting heart rate is {rng[0]}-{rng[1]} bpm"})
+    items.append({"id": "checkin-time", "text": "You check in in the afternoon"})
+    items = [i for i in items if i["id"] not in _FORGOTTEN]
+    return items + list(_MEMORY_USER)
+
+
+def forget(item_id: str) -> bool:
+    for i, m in enumerate(_MEMORY_USER):
+        if m["id"] == item_id:
+            del _MEMORY_USER[i]
+            return True
+    if item_id in ("usual-range", "checkin-time") and item_id not in _FORGOTTEN:
+        _FORGOTTEN.add(item_id)
+        return True
+    return False
+
+
+def activity_items() -> list[dict]:
+    return list(_ACTIVITY)
+
+
+def ideas(now: datetime | None = None) -> list[dict]:
+    a = _assess()
+    hour = (now or datetime.now()).hour
+    out = []
+    if a.get("should_speak"):
+        out.append({"title": "Why is my heart rate up?", "prompt": "Why is my resting heart rate above my usual range?"})
+    out.append({"title": "Take the 60-second check-up", "prompt": "I'd like to do the 60-second check-up."})
+    if hour >= 18 or hour < 5:
+        out.append({"title": "Wind-down plan for tonight", "prompt": "Can you give me a wind-down plan for tonight?"})
+    else:
+        out.append({"title": "Plan my afternoon", "prompt": "How can I keep my heart calm for the rest of the day?"})
+    out.append({"title": "What did you choose not to say?", "prompt": "What did you notice but choose not to raise?"})
+    return out[:4]
+
+
+def decline(action_id: str) -> bool:
+    p = _PENDING.get(action_id)
+    if not p:
+        return False
+    p["status"] = "declined"
+    log_activity("You declined the appointment suggestion", "declined")
+    return True
+
+
 # --- data access (lazy so tests can patch; history is written by another module) ---
 def _assess() -> dict:
     from backend import history
@@ -118,13 +192,19 @@ def make_slots(now: datetime | None = None) -> list[str]:
 def appointment_card(reason: str, urgency: str) -> dict:
     if urgency not in ("routine", "soon", "urgent"):
         urgency = "soon"
+    reason = str(reason)[:300]
+    action_id = "act-" + uuid.uuid4().hex[:10]
+    _PENDING[action_id] = {"reason": reason, "status": "waiting_approval"}
+    log_activity(f"Proposed a doctor appointment ({urgency}); waiting for your approval", "waiting_approval")
     return {
         "type": "appointment",
         "title": "Talk to a doctor",
-        "reason": str(reason)[:300],
+        "reason": reason,
         "urgency": urgency,
         "slots": make_slots(),
         "note": "Demo: no real booking",
+        "action_id": action_id,
+        "requires_approval": True,
     }
 
 
@@ -183,6 +263,7 @@ def nudge(settings: Settings, client=None) -> dict:
             message = _text_of(r.content) or None
         except Exception as exc:
             log.warning("nudge claude call failed (%s)", type(exc).__name__)
+    log_activity("Showed you a heads-up about your resting heart rate")
     source = "claude" if message else "template"
     if not message:
         message = (
@@ -227,11 +308,34 @@ def _template_chat(user_text: str, a: dict, checkup: dict | None, flag: bool) ->
     return " ".join(parts), cards
 
 
+def _escalate(a: dict, checkup: dict | None) -> tuple[dict, bool]:
+    rng = a.get("usual_range") or []
+    if (checkup and checkup.get("bpm") and len(rng) == 2 and checkup["bpm"] > rng[1]
+            and a.get("severity") == "watch" and a.get("days_above") == 3):
+        return {**a, "severity": "see_doctor"}, True
+    return a, False
+
+
 def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=None) -> dict:
-    a = _assess()
+    a0 = _assess()
+    a, escalated = _escalate(a0, checkup)
     user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    remember_preferences(user_text)
+    steps: list[dict] = []
+    rng = a0.get("usual_range") or ["?", "?"]
+    steps.append({"label": "Read your last 30 days",
+                  "detail": f"baseline {round(a0.get('baseline_hr') or 0)} bpm, usual range {rng[0]}-{rng[1]}, last 3: {'/'.join(str(x) for x in a0.get('recent', []))}"})
+    live = _live()
+    steps.append({"label": "Checked live heart rate",
+                  "detail": f"{live['bpm']} bpm from {str(live['source']).capitalize()}" if live.get("bpm") else "no live reading right now"})
+    if checkup and checkup.get("bpm"):
+        log_activity(f"60-second check-up done: {checkup['bpm']} bpm from {checkup.get('source')}")
+        steps.append({"label": "Read your check-up", "detail": f"{checkup['bpm']} bpm from {checkup.get('source')}, {checkup.get('samples')} samples"})
     flag = has_red_flag(user_text)
+    rules = f"severity {a.get('severity')}" + (" (raised after your check-up)" if escalated else "") + (", red-flag symptoms reported" if flag else ", no red flags")
+    steps.append({"label": "Applied safety rules", "detail": rules})
     fr = is_french(user_text)
+    tool_calls = 0
     allowed = flag or a.get("severity") in ("see_doctor", "urgent")
     cards: list[dict] = []
     reply = ""
@@ -257,6 +361,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
                     reply = _text_of(r.content)
                     break
                 rounds += 1
+                tool_calls += len(uses)
                 convo.append({"role": "assistant", "content": _blocks_to_dicts(r.content)})
                 results = []
                 for u in uses:
@@ -271,7 +376,7 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
                                 "content": "Refused: an appointment is only offered when severity is see_doctor or urgent, or the person reports red-flag symptoms.",
                             })
                         else:
-                            urgency = "urgent" if flag else inp.get("urgency", "soon")
+                            urgency = "urgent" if flag else ("soon" if escalated else inp.get("urgency", "soon"))
                             if not any(c["type"] == "appointment" for c in cards):
                                 cards.append(appointment_card(inp.get("reason", ""), urgency))
                             results.append({"type": "tool_result", "tool_use_id": u.id, "content": "Appointment card shown to the person."})
@@ -284,10 +389,15 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
             log.warning("chat claude call failed (%s); using template", type(exc).__name__)
             reply, cards, source = "", [], "template"
 
+    if source == "claude":
+        steps.append({"label": "Asked Claude", "detail": f"{CHAT_MODEL}, {tool_calls} tool call{'s' if tool_calls != 1 else ''}"})
     if not reply:
         reply, tcards = _template_chat(user_text, a, checkup, flag)
         cards = tcards
         source = "template"
+        steps.append({"label": "Wrote the reply from a template", "detail": "AI model not used"})
+    if escalated and not flag and not any(c["type"] == "appointment" for c in cards):
+        cards.append(appointment_card("Resting heart rate above your usual range for 3 days, and your check-up was high too", "soon"))
 
     if flag:
         if not any(c["type"] == "appointment" for c in cards):
@@ -299,9 +409,18 @@ def chat(messages: list[dict], checkup: dict | None, settings: Settings, client=
         emergency = EMERGENCY_FR if fr else EMERGENCY_EN
         if "112" not in reply:
             reply = f"{reply}\n\n{emergency}".strip()
-    return {"reply": reply, "cards": cards, "source": source}
+    if any(c["type"] == "appointment" for c in cards):
+        note = NOT_BOOKED_FR if fr else NOT_BOOKED_EN
+        reply = f"{reply}\n\n{note}".strip()
+        steps.append({"label": "Prepared an appointment for your approval", "detail": "nothing is booked until you approve"})
+    return {"reply": reply, "cards": cards, "source": source, "steps": steps}
 
 
-def book(slot: str, reason: str) -> dict:
+def book(action_id: str, slot: str, reason: str) -> dict | None:
+    p = _PENDING.get(action_id)
+    if not p:
+        return None
+    p["status"] = "approved"
+    log_activity(f"You approved the appointment: {slot}")
     code = "".join(random.choices("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", k=4))
     return {"ok": True, "confirmation": f"DEMO-{code}", "note": "Demo only, no real appointment"}

@@ -77,3 +77,48 @@ CheckupResult (from the 60-second check-up in the app): `{"bpm": int, "source": 
 - Calls only relative URLs: /agent/nudge, /agent/chat, /agent/book, /live/stream.
 - Render all server text with textContent (no innerHTML with data). Typing indicator while
   waiting. One request at a time, no polling loops except the SSE stream.
+
+## 4. Muse-style agent patterns (v2)
+Reference: Meta's Muse personal agent (about.fb.com 2026-09; Lenny's Newsletter interview with
+its design director). Patterns to adopt, keeping the Warm Analog palette and fonts:
+messaging-first single persistent chat with a character avatar; three-layer status while it
+works; personalised ideas; generative cards in the chat; memory you can view and forget;
+proactive check-ins; approval before any action; activity log.
+
+### Backend additions (worker: agent-v2), in backend/agent.py + backend/routes/agent.py
+- `POST /agent/chat` response gains `"steps": [{"label": str, "detail": str}]`: a plain-language
+  trace of what the agent did, e.g. {"label":"Read your last 30 days","detail":"baseline 61 bpm, usual range 56-66, last 3: 71/74/70"},
+  {"label":"Checked live heart rate","detail":"70 bpm from Garmin"}, {"label":"Applied safety rules","detail":"severity watch, no red flags"},
+  {"label":"Asked Claude","detail":"claude-sonnet, 1 tool call"}. Always present (also in template mode).
+- Appointments need approval: the appointment card gains `"action_id": str` and
+  `"requires_approval": true`. `POST /agent/book` now requires `{"action_id", "slot", "reason"}`
+  and an unknown action_id gives 404. The reply text must say it will not book without approval.
+- Check-up escalation rule (deterministic): if the check-up bpm is above the usual range top
+  AND assess severity is "watch" with 3 of 3 days above, raise severity to "see_doctor" for that
+  chat, so the agent proposes an appointment (urgency "soon").
+- `GET /agent/memory` -> `{"items":[{"id":str,"text":str}]}`: what it remembers (e.g. "Your usual
+  resting heart rate is 56-66 bpm", "You check in in the afternoon", plus things the user said
+  in chat that look like preferences, stored in memory in-process). `DELETE /agent/memory/{id}` forgets one.
+- `GET /agent/activity` -> `{"items":[{"t": unix, "text": str, "status": "done"|"waiting_approval"|"declined"}]}`:
+  every nudge shown, check-up done, appointment proposed, approved or declined (in-process list, newest first, max 50).
+- `GET /agent/ideas` -> `{"items":[{"title":str,"prompt":str}]}`: 3-4 personalised suggestions from
+  assess() and the time of day (e.g. "Wind-down plan for tonight", "Why is my heart rate up?",
+  "Take the 60-second check-up"); prompt is what gets sent to chat when tapped. Deterministic, no model call.
+- Keep all existing tests passing; add tests for the new behaviour.
+
+### UI (worker: app-v2), in app_ui/
+- Messaging-first: the chat IS the home screen (like texting a person). Header: round avatar
+  of the companion character (name it "Pulse", a soft illustrated heart-in-headphones mark
+  drawn in inline SVG in the Pulse/Sound colours), name, and a live status line under the name
+  ("Watching your heart · 70 bpm from Garmin").
+- The proactive nudge arrives as the first message from Pulse, with the design's card inside it.
+- Three-layer status while waiting for a reply: (1) one short live line ("Reading your last 30 days…"
+  then "Thinking…"), (2) after the reply, a collapsed "How I got this" row under the message that
+  expands to the `steps` labels, (3) each step expands to its `detail`.
+- Ideas: a horizontal row of idea cards above the composer from GET /agent/ideas (replaces the
+  static quick replies); tapping one sends its prompt.
+- Approval: appointment card shows slots plus "Approve booking" and "Not now". Nothing is booked until
+  Approve; then confirmation card. "Not now" is recorded (POST /agent/chat is not needed; show a short Pulse message).
+- A small top-right menu opens two sheets: "What Pulse remembers" (GET /agent/memory, each item with
+  Forget -> DELETE) and "Activity" (GET /agent/activity).
+- Keep the 60-second check-up, the disclaimer, textContent-only rendering, no CDN, one request at a time.

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend import agent
@@ -27,6 +27,7 @@ class ChatRequest(BaseModel):
 
 
 class BookRequest(BaseModel):
+    action_id: str = Field(max_length=100)
     slot: str = Field(max_length=100)
     reason: str = Field(max_length=300)
 
@@ -47,4 +48,40 @@ def post_chat(req: ChatRequest):
 
 @router.post("/book")
 def post_book(req: BookRequest):
-    return agent.book(req.slot, req.reason)
+    res = agent.book(req.action_id, req.slot, req.reason)
+    if res is None:
+        raise HTTPException(status_code=404, detail="Unknown action_id")
+    return res
+
+
+class DeclineRequest(BaseModel):
+    action_id: str = Field(max_length=100)
+
+
+@router.post("/decline")
+def post_decline(req: DeclineRequest):
+    if not agent.decline(req.action_id):
+        raise HTTPException(status_code=404, detail="Unknown action_id")
+    return {"ok": True}
+
+
+@router.get("/memory")
+def get_memory():
+    return {"items": agent.memory_items()}
+
+
+@router.delete("/memory/{item_id}")
+def delete_memory(item_id: str):
+    if not agent.forget(item_id):
+        raise HTTPException(status_code=404, detail="Unknown memory item")
+    return {"ok": True}
+
+
+@router.get("/activity")
+def get_activity():
+    return {"items": agent.activity_items()}
+
+
+@router.get("/ideas")
+def get_ideas():
+    return {"items": agent.ideas()}

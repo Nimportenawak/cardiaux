@@ -117,9 +117,54 @@ def test_claude_failure_falls_back(setup):
     assert chat("hello").json()["source"] == "template"
 
 
-def test_book():
-    j = client.post("/agent/book", json={"slot": "Today 15:30", "reason": "r"}).json()
+def test_book_needs_valid_action_id(setup):
+    setup(SEE, None)
+    assert client.post("/agent/book", json={"action_id": "nope", "slot": "Today 15:30", "reason": "r"}).status_code == 404
+    card = next(c for c in chat("how is my heart?").json()["cards"] if c["type"] == "appointment")
+    assert card["requires_approval"] is True and card["action_id"]
+    j = client.post("/agent/book", json={"action_id": card["action_id"], "slot": card["slots"][0], "reason": "r"}).json()
     assert j["ok"] and j["confirmation"].startswith("DEMO-")
+    texts = [i["text"] for i in client.get("/agent/activity").json()["items"]]
+    assert any("approved" in t for t in texts) and any("Proposed" in t for t in texts)
+
+
+def test_steps_in_both_modes(setup):
+    setup(WATCH, Fake([text("Rest well.")]))
+    j = chat("hello").json()
+    assert j["source"] == "claude" and any(s["label"] == "Asked Claude" for s in j["steps"])
+    assert all(set(s) == {"label", "detail"} for s in j["steps"])
+    setup(WATCH, None)
+    j = chat("hello").json()
+    assert j["source"] == "template" and len(j["steps"]) >= 3
+
+
+def test_checkup_escalates_three_of_three(setup):
+    a = {**WATCH, "days_above": 3}
+    setup(a, None)
+    j = chat("check-up done", {"bpm": 80, "source": "airpods", "seconds": 60, "samples": 55}).json()
+    card = next(c for c in j["cards"] if c["type"] == "appointment")
+    assert card["urgency"] == "soon" and card["requires_approval"] is True
+    assert "approval" in j["reply"]
+    setup(WATCH, None)
+    j = chat("x", {"bpm": 80, "source": "airpods", "seconds": 60, "samples": 55}).json()
+    assert not any(c["type"] == "appointment" for c in j["cards"])
+
+
+def test_memory_forget(setup):
+    setup(WATCH, None)
+    chat("I prefer short answers in the evening")
+    items = client.get("/agent/memory").json()["items"]
+    assert any("prefer short" in i["text"] for i in items) and any("56" in i["text"] or "55" in i["text"] for i in items)
+    for i in items:
+        assert client.delete(f"/agent/memory/{i['id']}").status_code == 200
+    assert client.get("/agent/memory").json()["items"] == []
+    assert client.delete("/agent/memory/nope").status_code == 404
+
+
+def test_ideas(setup):
+    setup(WATCH, None)
+    items = client.get("/agent/ideas").json()["items"]
+    assert 3 <= len(items) <= 4 and all(i["title"] and i["prompt"] for i in items)
 
 
 def test_limits():
