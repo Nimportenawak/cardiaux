@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarPulse: a wellness companion that speaks first</title>
+<meta name="description" content="EarPulse spots persistent changes in wearable history and explains the evidence with Claude. Experimental wellness prototype, not a diagnosis.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav class="nav" aria-label="Sections">
+  <a href="#hero">EarPulse</a>
+  <a href="#problem">Problem</a>
+  <a href="#signal">Signal</a>
+  <a href="#demo">Demo</a>
+  <a href="#judgment">Judgment</a>
+  <a href="#stack">Stack</a>
+  <a href="#impact">Impact</a>
+</nav>
+
+<main>
+
+<section class="section" id="hero">
+  <div class="container">
+    <p class="eyebrow reveal">AI Health Hack #2</p>
+    <h1 class="headline reveal">A wellness companion that speaks first, and shows what it chose not to say.</h1>
+    <p class="lead reveal">EarPulse spots persistent changes in your wearable history and explains the evidence with Claude. It is an experimental prototype and does not diagnose.</p>
+    <p class="reveal"><a class="btn" href="#demo">See the demo</a> <a class="btn" href="#signal">See the signal</a></p>
+  </div>
+</section>
+
+<section class="section" id="problem">
+  <div class="container">
+    <p class="eyebrow reveal">The problem</p>
+    <h2 class="headline reveal">Healthcare sees snapshots. Wearables see the whole film.</h2>
+    <p class="lead reveal">Wearables record heart rate, sleep and activity every day. Most of that history is never read until something already feels wrong.</p>
+    <div class="grid-3">
+      <div class="card reveal">
+        <h3>Recorded daily</h3>
+        <p class="muted">Heart rate, sleep and activity are captured continuously, day after day.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Shown in snapshots</h3>
+        <p class="muted">A single reading rarely means much. A change that persists is what matters.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Left unexplained</h3>
+        <p class="muted">Charts show numbers. They rarely say what changed, how sure we are, or what to do next.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="signal">
+  <div class="container">
+    <p class="eyebrow reveal">The signal</p>
+    <h2 class="headline reveal">A persistent change shows early.</h2>
+    <p class="lead reveal">We compare each person to their own baseline, not to population norms. A persistent shift in resting heart rate and sleep is the pattern we surface, with the evidence next to it.</p>
+    <div id="signal-chart"></div>
+    <p class="muted reveal">If any event in the demo data is simulated, it is labelled as synthetic on screen. We make no claim about sensitivity or specificity.</p>
+  </div>
+</section>
+
+<section class="section" id="demo">
+  <div class="container">
+    <p class="eyebrow reveal">Live demo</p>
+    <h2 class="headline reveal">One person, over time.</h2>
+    <p class="lead reveal">Watch days pass, see the companion speak first, and see the report it writes from the evidence.</p>
+    <div id="demo-root"></div>
+  </div>
+</section>
+
+<section class="section" id="judgment">
+  <div class="container">
+    <p class="eyebrow reveal">Judgment</p>
+    <h2 class="headline reveal">It shows what it chose not to say.</h2>
+    <p class="lead reveal">Safety rules run before the language model. Claude explains evidence; it never diagnoses or prescribes.</p>
+    <div class="grid-3">
+      <div class="card reveal">
+        <h3>Speaks first</h3>
+        <p class="muted">When a change persists, the companion starts the conversation with the evidence behind it.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Shows what it stayed quiet on</h3>
+        <p class="muted">Signals that were too small, too uncertain or badly timed are listed with the reason they were held back.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Routes to a doctor</h3>
+        <p class="muted">When a signal needs a clinician, it says so plainly and points to one. No diagnosis.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="stack">
+  <div class="container">
+    <p class="eyebrow reveal">Built on</p>
+    <h2 class="headline reveal">Shipped like a team.</h2>
+    <div class="grid-3">
+      <div class="card reveal">
+        <span class="pill">Deploy</span>
+        <h3>Deployed on AWS via Qovery</h3>
+        <p class="muted">Built from the Dockerfile, auto-deployed from main, with a health endpoint.</p>
+      </div>
+      <div class="card reveal">
+        <span class="pill">AI</span>
+        <h3>Claude on Amazon Bedrock</h3>
+        <p class="muted">Called through the hackathon gateway. Without gateway variables the app returns a labelled template report.</p>
+      </div>
+      <div class="card reveal">
+        <span class="pill">Workflow</span>
+        <h3>Preview per pull request</h3>
+        <p class="muted">Every PR gets a preview environment.</p>
+      </div>
+    </div>
+    <p class="muted reveal">Backend: Python 3.12 and FastAPI.</p>
+  </div>
+</section>
+
+<section class="section" id="impact">
+  <div class="container">
+    <p class="eyebrow reveal">Impact</p>
+    <h2 class="headline reveal">Earlier, calmer, safer prevention.</h2>
+    <p class="lead reveal">The aim is to help a person notice a lasting change sooner, understand the evidence, and know when to see a doctor.</p>
+    <div class="grid-3">
+      <div class="card reveal">
+        <h3>Earlier awareness</h3>
+        <p class="muted">A persistent change surfaces from data the person already collects.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Clear next step</h3>
+        <p class="muted">Each message names the signal, the evidence and what to do next.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Honest limits</h3>
+        <p class="muted">Uncertainty is stated, and the product says what it does not do.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="container muted">
+  <p>EarPulse is an experimental wellness prototype built for a hackathon. It is not a medical device and does not provide a diagnosis or medical advice. If you are worried about your health, speak to a doctor.</p>
+</footer>
+
+<script src="signal.js"></script>
+<script src="demo.js"></script>
+<script src="reveal.js"></script>
+</body>
+</html>

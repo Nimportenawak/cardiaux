@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ backend/
 COPY demo_fixtures/ demo_fixtures/
+COPY pitch/ pitch/
 
 RUN useradd --create-home appuser
 USER appuser
