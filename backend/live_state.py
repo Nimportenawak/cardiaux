@@ -105,6 +105,7 @@ def compute_airpods(samples, now: float, status_connected: bool,
 STREAM_FRESH_S = 1.5     # samples this fresh mean "streaming", whatever the app said
 APP_ALIVE_S = 4.0        # no status and no samples for this long means the app is gone
 DETECT_STATES = ("no_app", "no_airpods", "not_supported", "not_in_ears", "streaming")
+RECENT_STREAM_S = 120.0   # "taken out" if they were streaming in the last 2 minutes
 DETECT_MESSAGES = {
     "no_app": "Open the Cardiaux app on your Mac",
     "no_airpods": "Connect your AirPods to this Mac",
@@ -226,13 +227,20 @@ class LiveState:
             dstate = compute_detect(age, self._status, now)
             if self._legacy_off and dstate == "streaming":
                 dstate = "no_airpods"  # old clients' explicit disconnect wins until new samples arrive
+            if dstate == "streaming":
+                self._last_streaming_t = now
             if dstate != self._detect_state:
                 self._detect_state = dstate
                 self._detect_since = now
-            air["detect"] = {"state": dstate,
-                             "device_name": self._status["device_name"] if self._status else None,
-                             "since": self._detect_since,
-                             "message": DETECT_MESSAGES[dstate]}
+            dev = self._status["device_name"] if self._status else None
+            if dstate == "streaming" and not (dev and "airpods" in dev.lower()):
+                dev = "AirPods"          # the output name can lag a second behind the motion stream
+            msg = DETECT_MESSAGES[dstate]
+            # AirPods that were streaming a moment ago and are now gone were most likely taken out
+            # (in the case they also disconnect from the Mac): say what to do, not "connect".
+            if dstate == "no_airpods" and now - getattr(self, "_last_streaming_t", -1e9) <= RECENT_STREAM_S:
+                msg = "Put your AirPods back in"
+            air["detect"] = {"state": dstate, "device_name": dev, "since": self._detect_since, "message": msg}
             air["connected"] = dstate == "streaming"
             hr = None
             if self._hr:

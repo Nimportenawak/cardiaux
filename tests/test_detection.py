@@ -126,3 +126,28 @@ def test_old_body_still_accepted():
     r = client.post("/ingest/status", headers=H, json={"device": "d", "connected": True})
     assert r.status_code == 200
     assert state.snapshot(time.time())["airpods"]["detect"]["state"] == "not_in_ears"
+
+
+def test_recently_streaming_then_gone_says_put_back_in():
+    from backend.live_state import LiveState
+    st = LiveState()
+    t = 1000.0
+    st.add_samples([{"t": t, "ax": 0, "ay": 0, "az": 0, "rx": 0, "ry": 0, "rz": 0, "qx": 0, "qy": 0, "qz": 0, "qw": 1}])
+    st.set_status("streaming", "AirPods Pro", 50, t)
+    assert st.snapshot(t + 0.5)["airpods"]["detect"]["state"] == "streaming"
+    st.set_status("no_airpods", "MacBook Air Speakers", 0, t + 3)
+    d = st.snapshot(t + 3.5)["airpods"]["detect"]
+    assert d["state"] == "no_airpods" and d["message"] == "Put your AirPods back in"
+    # long after, the plain "connect" message comes back
+    st.set_status("no_airpods", "MacBook Air Speakers", 0, t + 300)
+    assert st.snapshot(t + 300.5)["airpods"]["detect"]["message"] == "Connect your AirPods to this Mac"
+
+
+def test_streaming_shows_airpods_name_even_if_output_name_lags():
+    from backend.live_state import LiveState
+    st = LiveState()
+    t = 2000.0
+    st.set_status("no_airpods", "MacBook Air Speakers", 0, t - 1)
+    st.add_samples([{"t": t, "ax": 0, "ay": 0, "az": 0, "rx": 0, "ry": 0, "rz": 0, "qx": 0, "qy": 0, "qz": 0, "qw": 1}])
+    d = st.snapshot(t + 0.3)["airpods"]["detect"]
+    assert d["state"] == "streaming" and d["device_name"] == "AirPods"
