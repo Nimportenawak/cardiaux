@@ -53,6 +53,7 @@
   }
 
   function renderHr() {
+    if (!$('hrBpm')) return;   // reference card removed (AirPods only)
     if (!lastHr) {
       $('hrBpm').textContent = '--';
       $('hrSrc').textContent = 'No heart rate yet';
@@ -60,7 +61,7 @@
     }
     var age = lastHr.age_s + (Date.now() - lastHrAt) / 1000;
     $('hrBpm').textContent = String(lastHr.bpm);
-    var label = lastHr.source === 'garmin-ble' ? 'Garmin Venu 2 (Bluetooth)' : 'Garmin Venu 2 (typed in)';
+    var label = 'Reference';
     $('hrSrc').textContent = label + ', ' + ageText(age);
   }
 
@@ -167,6 +168,7 @@
 
   // HR form
   var form = $('hrForm'), input = $('hrInput'), msg = $('hrMsg');
+  if (!form) return;
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var bpm = parseInt(input.value, 10);

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cardiaux Live</title>
-<link rel="stylesheet" href="live.css?v=70">
+<link rel="stylesheet" href="live.css?v=71">
 </head>
 <body class="simple">
 <header class="top">
   <div class="title">
     <h1>Cardiaux <span>Live heartbeat</span></h1>
-    <p>Heartbeat estimated from tiny head vibrations picked up by the AirPods motion sensor. Experimental, not a medical device. The Garmin is the reference.</p>
+    <p>Heartbeat estimated from tiny head vibrations picked up by the AirPods motion sensor. Experimental, not a medical device.</p>
   </div>
   <div id="badge" class="badge off"><i></i><b id="badgeText">Disconnected</b></div>
 </header>
@@ -32,7 +32,7 @@
       <div class="ecg-bpm avg">
         <span class="lbl">Average, last 10 s</span>
         <div><span class="big" id="apAvgBpm">--</span><span class="unit">bpm</span></div>
-        <span class="unit" id="apDelta">Compare with the Garmin</span>
+        <span class="unit" id="apDelta"></span>
       </div>
       <div class="ecg-status">
         <span class="unit" id="apStatus">Waiting for AirPods</span>
@@ -44,10 +44,6 @@
       </div>
     </div>
     <canvas id="ecg" width="1600" height="300"></canvas>
-    <div class="cmp">
-      <span class="lbl">AirPods vs Garmin, last 2 min <small><i class="k ap"></i>AirPods <i class="k gm"></i>Garmin <i class="k fu"></i>shown</small></span>
-      <canvas id="cmpChart" width="1600" height="220"></canvas>
-    </div>
     <p class="ecg-note">ECG-style animation timed to the heartbeats detected by the AirPods. It is not an electrocardiogram. Bottom trace: the measured heartbeat vibration envelope.</p>
   </section>
   <section class="card head-card">
@@ -72,19 +68,9 @@
     <div class="stat"><span class="lbl">Still for</span><span class="big" id="still">--:--</span><span class="unit">mm:ss</span></div>
   </section>
 
-  <section class="card hr-card">
-    <h2>Reference heart rate <small>Garmin Venu 2</small></h2>
-    <div class="hr-val"><span class="big" id="hrBpm">--</span><span class="unit">bpm</span></div>
-    <p class="hr-src" id="hrSrc">No heart rate yet</p>
-    <form id="hrForm" autocomplete="off">
-      <input id="hrInput" type="number" min="30" max="220" step="1" inputmode="numeric" placeholder="Type Garmin bpm" aria-label="Heart rate in bpm">
-      <button type="submit">Send</button>
-    </form>
-    <p class="msg" id="hrMsg" role="status"></p>
-  </section>
-</main>
-<script src="ecg.js?v=70"></script>
-<script src="compare.js?v=70"></script>
-<script src="live.js?v=70"></script>
+  </main>
+<script src="ecg.js?v=71"></script>
+<script src="compare.js?v=71"></script>
+<script src="live.js?v=71"></script>
 </body>
 </html>
