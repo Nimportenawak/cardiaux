@@ -650,10 +650,13 @@
     if (!checkin) return;
     if (!actionsRow) {
       actionsRow = el("div", "actions-row");
-      var defs = [["Answer Cardiaux's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
+      var defs = [["AirPods check-up (15 s)", "checkup"], ["Answer Cardiaux's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
       if (checkin.colour === "red" || checkin.should_book) defs.unshift(["Book a doctor", "book"]);
       defs.forEach(function (d) {
-        actionsRow.appendChild(btn("ghost act-btn" + (d[1] === "book" ? " primary" : ""), d[0], function () { sendIntent(d[1], d[0]); }));
+        actionsRow.appendChild(btn("ghost act-btn" + (d[1] === "book" ? " primary" : ""), d[0], function () {
+          if (d[1] === "checkup") { startCheckup(); return; }
+          sendIntent(d[1], d[0]);
+        }));
       });
     }
     host().appendChild(actionsRow);
