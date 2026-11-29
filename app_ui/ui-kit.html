@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardiaux UI kit</title>
+<link rel="stylesheet" href="app.css?v=59">
+<link rel="stylesheet" href="ui-kit.css?v=59">
+<style>
+  body { background: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: #1F2229; margin: 0; }
+  .kit { max-width: 760px; margin: 0 auto; padding: 40px 24px 80px; }
+  .kit h1 { font-size: 30px; letter-spacing: -.02em; margin: 0 0 6px; }
+  .kit > p { color: #5C5F69; margin: 0 0 30px; }
+  .kit section { border-top: 1px solid #ECEEF2; padding: 22px 0; }
+  .kit h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8A8F9A; margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sw { width: 120px; } .sw i { display: block; height: 52px; border-radius: 12px; border: 1px solid #ECEEF2; }
+  .sw b { display: block; font-size: 13px; margin-top: 6px; } .sw span { font-size: 12px; color: #8A8F9A; }
+  .note { color: #5C5F69; font-size: 14px; margin: 10px 0 0; }
+  .ui-card { padding: 16px; max-width: 360px; }
+</style>
+</head>
+<body>
+<main class="kit">
+  <h1>Cardiaux UI kit</h1>
+  <p>One look for the app, the onboarding and the dashboard. Defined in <code>app_ui/ui-kit.css</code>, loaded last so it wins.</p>
+
+  <section>
+    <h2>Colours</h2>
+    <div class="row">
+      <div class="sw"><i style="background:#1F2229"></i><b>Ink</b><span>#1F2229 · text, primary</span></div>
+      <div class="sw"><i style="background:#5C5F69"></i><b>Ink 2</b><span>#5C5F69 · secondary text</span></div>
+      <div class="sw"><i style="background:#8A8F9A"></i><b>Muted</b><span>#8A8F9A · labels</span></div>
+      <div class="sw"><i style="background:#ECEEF2"></i><b>Hairline</b><span>#ECEEF2 · borders</span></div>
+      <div class="sw"><i style="background:#F4F5F7"></i><b>Sunken</b><span>#F4F5F7 · inputs</span></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div class="sw"><i style="background:#D64545"></i><b>Red</b><span>health: see a doctor</span></div>
+      <div class="sw"><i style="background:#E3A008"></i><b>Amber</b><span>health: off your normal</span></div>
+      <div class="sw"><i style="background:#2E9E6B"></i><b>Green</b><span>health: your normal</span></div>
+    </div>
+    <p class="note">Red, amber and green carry health meaning only. Everything else is ink on white.</p>
+  </section>
+
+  <section>
+    <h2>Primary button — one clear next step</h2>
+    <div class="row"><button class="ui-btn">Check my heart</button><button class="ui-btn">Yes, book Today 17:00</button><button class="ui-btn" disabled>Disabled</button></div>
+    <p class="note">One per screen when possible. Solid ink, 14px radius.</p>
+  </section>
+
+  <section>
+    <h2>Chip — choices and suggested questions</h2>
+    <div class="row"><button class="ui-chip">AirPods check-up (15 s)</button><button class="ui-chip">Answer Cardiaux's questions</button><button class="ui-chip">Exercise plan</button><button class="ui-chip sel">Selected answer</button></div>
+    <p class="note">White, 1px outline, 12px radius. Selected: ink outline. Same component for answers, slots and suggestions.</p>
+  </section>
+
+  <section>
+    <h2>Text button</h2>
+    <div class="row"><button class="ui-link">Why now?</button><button class="ui-link">Show all 7 steps</button></div>
+  </section>
+
+  <section>
+    <h2>Card</h2>
+    <div class="ui-card"><p class="ui-label">Today</p><h3 style="margin:.2em 0 .3em">Your resting heart rate is above your usual range</h3><p style="margin:0 0 12px">3 of the last 3 days · signal quality good</p><button class="ui-btn">Check my heart</button></div>
+  </section>
+
+  <section>
+    <h2>Labels and tags</h2>
+    <div class="row"><span class="ui-label">Conversations</span><span class="ui-tag">simulated data</span><span class="ui-tag hc-chip risk">Higher-risk lines</span></div>
+  </section>
+
+  <section>
+    <h2>Input</h2>
+    <input class="ui-input" style="width:100%;max-width:360px;padding:14px 16px;font-size:17px" placeholder="Your first name">
+  </section>
+</main>
+</body>
+</html>
