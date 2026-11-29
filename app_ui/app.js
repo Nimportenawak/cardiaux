@@ -90,7 +90,8 @@
       live.detect = dt.state; live.message = dt.message;
       live.airpods = dt.state === "streaming";
       live.bpm = typeof f.bpm === "number" ? Math.round(f.bpm) : null;
-      live.source = f.source === "airpods" || f.source === "garmin" ? f.source : null;
+      live.source = f.source === "airpods" ? "airpods" : null;
+      if (live.source !== "airpods") live.bpm = null;
       $("pill").setAttribute("data-detect", live.detect);
       if (live.detect !== "streaming") {
         setStatus(live.message, false);
@@ -1025,7 +1026,7 @@
     $("cu-bpm").textContent = live.bpm != null ? live.bpm : "--";
     $("cu-src").textContent = live.detect !== "streaming" ? live.message : live.source ? "Reading from " + SRC[live.source] : "Waiting for a signal…";
     $("cu-hint").textContent = live.source === "garmin"
-      ? "Hold still: your movement can skew the Garmin reading."
+      ? "Hold still for the best reading."
       : "Sit still, breathe normally.";
   }
   function startCheckup() {
@@ -1051,7 +1052,7 @@
       }
       if (!cu.started) { cu.started = true; $("ring-fg").style.strokeDashoffset = "0"; $("secs").textContent = T; }
       eye.textContent = "AirPods check-up";
-      if (live.bpm != null) { cu.readings.push(live.bpm); cu.sources.push(live.source); }
+      if (live.bpm != null && live.source === "airpods") { cu.readings.push(live.bpm); cu.sources.push(live.source); }
       cu.left -= 1;
       $("secs").textContent = Math.max(cu.left, 0);
       $("ring-fg").style.strokeDashoffset = String(565.5 * (1 - cu.left / T));
@@ -1068,11 +1069,10 @@
     endCheckupUI();
     cu = null;
     if (r.readings.length < 5) {
-      addMsg("err", "I didn't get enough heart-rate readings. Check your AirPods or Garmin and try again.");
+      addMsg("err", "I didn't get enough heart-rate readings. Check your AirPods are in, sit still, and try again.");
       return;
     }
-    var gar = r.sources.filter(function (s) { return s === "garmin"; }).length;
-    var src = gar * 2 > r.sources.length ? "garmin" : "airpods";
+    var src = "airpods";
     var result = { bpm: median(r.readings), source: src, seconds: T, samples: r.readings.length };
     history.push({ role: "user", content: "I just did my AirPods check-up." });
     addUser("I just did my AirPods check-up. (" + result.bpm + " bpm, " + SRC[src] + ")");

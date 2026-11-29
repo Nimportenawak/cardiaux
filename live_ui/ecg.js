@@ -69,9 +69,7 @@
     $('apAvg').textContent = note;
     var avg = hr && typeof hr.bpm === 'number' ? hr.bpm : null;
     $('apAvgBpm').textContent = avg === null ? '--' : String(avg);
-    $('apDelta').textContent = garmin === null ? 'Compare with the Garmin'
-      : (avg === null ? 'Garmin ' + garmin + ' bpm'
-         : 'Garmin ' + garmin + ' bpm (' + (avg - garmin > 0 ? '+' : '') + (avg - garmin) + ')');
+    $('apDelta').textContent = '';
     var list = $('beatList');
     while (list.firstChild) list.removeChild(list.firstChild);
     beats.slice(-8).reverse().forEach(function (b, i) {
