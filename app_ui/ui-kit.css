@@ -1,0 +1,86 @@
+/* =====================================================================
+   Cardiaux UI kit v1 — the single source of truth for the app's look.
+   Loaded LAST, so it wins over older rules in app.css.
+   Showcase: /app/ui-kit.html
+
+   Tokens
+     ink      #1F2229  text, primary buttons, user bubbles
+     ink-2    #5C5F69  secondary text
+     muted    #8A8F9A  labels, hints
+     hair     #ECEEF2  borders and dividers
+     line     #DADEE5  outlines of secondary buttons and inputs
+     surface  #FFFFFF  page and cards
+     sunken   #F4F5F7  inputs, quiet chips
+     red #D64545 · amber #E3A008 · green #2E9E6B   health meaning ONLY
+   Radius: 16 cards, 14 primary buttons, 12 secondary buttons and inputs, 999 tiny tags
+   Type: system font; 15-16px body; titles 17-22px bold; labels 11.5px caps
+   ===================================================================== */
+:root {
+  --ink: #1F2229; --ink-2: #5C5F69; --muted: #8A8F9A; --hair: #ECEEF2; --line: #DADEE5;
+  --surface: #fff; --sunken: #F4F5F7;
+  --red: #D64545; --amber: #E3A008; --green: #2E9E6B;
+  --r-card: 16px; --r-btn: 14px; --r-ctl: 12px;
+}
+
+/* ---------- 1. Primary button: one clear next step ---------- */
+.ui-btn, .btn, .hc-go, .slot-book, .onb-cta, .send {
+  background: var(--ink) !important; color: #fff !important; border: 0 !important;
+  border-radius: var(--r-btn) !important; box-shadow: none !important;
+  font: 600 15.5px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif !important;
+  padding: 13px 18px !important; cursor: pointer; transition: opacity .15s ease;
+}
+.hc-go { padding: 14px 22px !important; font-size: 16px !important; }
+.send { padding: 0 !important; border-radius: var(--r-ctl) !important; }
+.ui-btn:active, .btn:active, .hc-go:active, .slot-book:active, .onb-cta:active { opacity: .85; transform: none !important; }
+.ui-btn:disabled, .btn:disabled, .slot-book:disabled { opacity: .35; cursor: default; }
+
+/* ---------- 2. Secondary button and chip: choices and suggested questions ---------- */
+.ui-chip, .act-btn, .ghost, .slot, .onb-chip, .idea-row {
+  background: var(--surface) !important; color: var(--ink) !important;
+  border: 1px solid var(--line) !important; border-radius: var(--r-ctl) !important; box-shadow: none !important;
+  font: 500 14.5px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif !important;
+  padding: 10px 14px !important; cursor: pointer; text-align: left;
+}
+.act-btn, .ghost, .slot { text-align: center; }
+.act-btn.primary { background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; }
+.ui-chip.sel, .slot.sel, .onb-chip.sel, .q-opt.sel, .opt.sel { border-color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--ink) !important; color: var(--ink) !important; background: var(--surface) !important; }
+.ui-chip:active, .act-btn:active, .ghost:active, .slot:active, .idea-row:active { background: var(--sunken) !important; }
+
+/* ---------- 3. Text button ---------- */
+.ui-link, .link, .more, .onb-skip { background: none !important; border: 0 !important; color: var(--ink) !important;
+  font-weight: 600 !important; text-decoration: underline; text-underline-offset: 3px; padding: 8px 2px !important; }
+.onb-skip { color: var(--muted) !important; text-decoration: none; font-weight: 500 !important; }
+
+/* ---------- 4. Card ---------- */
+.ui-card, .card, .spark, .bigchart-panel, .sheet-panel, .app > .checkup, .emergency {
+  background: var(--surface) !important; border: 1px solid var(--hair) !important;
+  border-radius: var(--r-card) !important; box-shadow: none !important;
+}
+.sheet-panel { border-radius: 20px 20px 0 0 !important; border-bottom: 0 !important; }
+.card h3, .ui-card h3 { font-size: 16.5px; font-weight: 700; color: var(--ink); letter-spacing: -.005em; }
+.card .snip, .card p { color: var(--ink-2); }
+.spark { transform: none !important; }
+.emergency { border-left: 3px solid var(--red) !important; }
+
+/* ---------- 5. Labels, tags and source chips ---------- */
+.ui-label, .eyebrow, .conv-h, .onb-eyebrow, .lbl { font-size: 11.5px !important; letter-spacing: .08em !important;
+  text-transform: uppercase; color: var(--muted) !important; font-weight: 600 !important; }
+.ui-tag, .hc-chip, .chip { border-radius: 999px !important; font-size: 12px !important; padding: 3px 10px !important;
+  background: var(--sunken) !important; color: var(--ink-2) !important; border: 0 !important; }
+.hc-chip.risk { background: #FBECEC !important; color: var(--red) !important; }
+.tools .tool { background: var(--sunken) !important; border: 0 !important; border-radius: 10px !important; color: var(--ink-2) !important; font-size: 13px !important; padding: 5px 11px !important; }
+
+/* ---------- 6. Inputs ---------- */
+.ui-input, .onb-input, #input, .composer input { background: var(--surface) !important; border: 1px solid var(--line) !important;
+  border-radius: var(--r-ctl) !important; box-shadow: none !important; color: var(--ink); }
+#input, .composer input { background: var(--sunken) !important; border-color: transparent !important; }
+.ui-input:focus, .onb-input:focus, #input:focus { border-color: var(--ink) !important; outline: none; }
+.cmd { background: var(--sunken) !important; border: 0 !important; border-radius: var(--r-ctl) !important; }
+
+/* ---------- 7. Messages ---------- */
+.bubble { background: var(--ink) !important; color: #fff !important; border-radius: 18px !important; }
+.msg.assistant { color: var(--ink) !important; }
+
+/* ---------- 8. Layout rhythm ---------- */
+.actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.slots { display: flex; flex-wrap: wrap; gap: 8px; }
