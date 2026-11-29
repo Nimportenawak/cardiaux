@@ -37,7 +37,12 @@ class MotionBatch(BaseModel):
 
 class StatusBody(BaseModel):
     device: str = Field(max_length=64)
-    connected: bool
+    connected: bool | None = None  # old clients
+    app: str | None = Field(default=None, max_length=64)
+    state: Literal["no_airpods", "not_supported", "not_in_ears", "streaming"] | None = None
+    device_name: str | None = Field(default=None, max_length=128)
+    rate_hz: float | None = Field(default=None, ge=0, le=1000, allow_inf_nan=False)
+    motion_active: bool | None = None
 
 
 class HrBody(BaseModel):
@@ -65,7 +70,10 @@ def ingest_motion(body: MotionBatch, authorization: str | None = Header(default=
 @router.post("/ingest/status")
 def ingest_status(body: StatusBody, authorization: str | None = Header(default=None)):
     _check_token(authorization)
-    state.set_connected(body.connected)
+    if body.state is None and body.connected is None:
+        raise HTTPException(status_code=422, detail="state or connected required")
+    state.set_status(body.state, body.device_name, body.rate_hz or 0.0,
+                     time.time(), connected=body.connected)
     return {"ok": True}
 
 

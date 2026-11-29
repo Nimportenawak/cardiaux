@@ -102,6 +102,33 @@ def compute_airpods(samples, now: float, status_connected: bool,
     }
 
 
+STREAM_FRESH_S = 1.5     # samples this fresh mean "streaming", whatever the app said
+APP_ALIVE_S = 4.0        # no status and no samples for this long means the app is gone
+DETECT_STATES = ("no_app", "no_airpods", "not_supported", "not_in_ears", "streaming")
+DETECT_MESSAGES = {
+    "no_app": "Open the Cardiaux app on your Mac",
+    "no_airpods": "Connect your AirPods to this Mac",
+    "not_supported": "These headphones have no motion sensor",
+    "not_in_ears": "Put your AirPods in",
+    "streaming": "AirPods connected",
+}
+
+
+def compute_detect(sample_age: Optional[float], status: Optional[dict], now: float) -> str:
+    """Pure detection state (see docs/DETECTION_CONTRACT.md, Server)."""
+    if sample_age is not None and sample_age <= STREAM_FRESH_S:
+        return "streaming"
+    status_age = (now - status["t"]) if status else None
+    status_alive = status_age is not None and status_age <= APP_ALIVE_S
+    samples_alive = sample_age is not None and sample_age <= APP_ALIVE_S
+    if not status_alive and not samples_alive:
+        return "no_app"
+    if status_alive and status["state"] in DETECT_STATES and status["state"] not in ("no_app", "streaming"):
+        return status["state"]
+    # app says streaming but no fresh samples, or only samples seen recently
+    return "not_in_ears"
+
+
 GARMIN_FRESH_S = 5.0     # a Bluetooth reading older than this is not live
 MANUAL_FRESH_S = 120.0   # a typed-in reading counts for two minutes
 
@@ -143,6 +170,10 @@ class LiveState:
             self._samples: deque = deque(maxlen=MAX_SAMPLES)
             self._seq = 0
             self._status_connected = True
+            self._status: Optional[dict] = None
+            self._legacy_off = False  # old client said connected=false; new samples clear it
+            self._detect_state: Optional[str] = None
+            self._detect_since = 0.0
             self._last_moving_t: Optional[float] = None
             self._hr: Optional[dict] = None
             self._hr_est = HREstimator()
@@ -154,6 +185,7 @@ class LiveState:
                 self._seq += 1
                 self._samples.append(make_sample(self._seq, d))
             self._status_connected = True
+            self._legacy_off = False
             if self._samples:
                 cutoff = self._samples[-1]["t"] - WINDOW_S
                 while self._samples and self._samples[0]["t"] < cutoff:
@@ -163,6 +195,18 @@ class LiveState:
     def set_connected(self, connected: bool) -> None:
         with self._lock:
             self._status_connected = connected
+
+    def set_status(self, state: Optional[str], device_name: Optional[str], rate_hz: float,
+                   now: float, connected: Optional[bool] = None) -> None:
+        """Store the app's latest status. Old clients pass connected only (state None)."""
+        with self._lock:
+            if state is None:
+                state = "not_in_ears" if connected else "no_airpods"
+            if connected is not None:
+                self._status_connected = connected
+                self._legacy_off = (not connected)
+            self._status = {"state": state, "device_name": device_name,
+                            "rate_hz": rate_hz, "t": now}
 
     def set_hr(self, bpm: int, source: str, now: float) -> None:
         with self._lock:
@@ -178,6 +222,18 @@ class LiveState:
             air = compute_airpods(samples, now, self._status_connected,
                                   self._last_moving_t, since_seq)
             self._last_moving_t = air.pop("_moving_t")
+            age = air["last_sample_age_s"]
+            dstate = compute_detect(age, self._status, now)
+            if self._legacy_off and dstate == "streaming":
+                dstate = "no_airpods"  # old clients' explicit disconnect wins until new samples arrive
+            if dstate != self._detect_state:
+                self._detect_state = dstate
+                self._detect_since = now
+            air["detect"] = {"state": dstate,
+                             "device_name": self._status["device_name"] if self._status else None,
+                             "since": self._detect_since,
+                             "message": DETECT_MESSAGES[dstate]}
+            air["connected"] = dstate == "streaming"
             hr = None
             if self._hr:
                 hr = {"bpm": self._hr["bpm"], "source": self._hr["source"],

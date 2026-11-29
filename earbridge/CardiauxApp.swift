@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import CoreMotion
 import WebKit
 
@@ -23,8 +24,14 @@ final class AirPodsStreamer: NSObject, CMHeadphoneMotionManagerDelegate {
     var samples: [[String: Double]] = []
     var inFlight = false
     var received = 0, sent = 0, failed = 0, lastHz = 0, lastCount = 0
-    var connected = false
     var onStatus: ((String) -> Void)?
+    var lastSampleAt: TimeInterval = 0        // monotonic seconds of the last motion sample
+    var audioSince: TimeInterval = 0          // when the AirPods became the output device
+    var lastRestart: TimeInterval = -100
+    var wasAirPods = false
+    var lastState = ""
+
+    func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     func request(_ path: String, _ body: [String: Any]) -> URLRequest? {
         guard let u = URL(string: base + path), let d = try? JSONSerialization.data(withJSONObject: body) else { return nil }
@@ -35,32 +42,89 @@ final class AirPodsStreamer: NSObject, CMHeadphoneMotionManagerDelegate {
         r.httpBody = d
         return r
     }
-    func postStatus(_ on: Bool) {
-        connected = on
-        if let r = request("/ingest/status", ["device": "airpods-pro-2", "connected": on]) { session.dataTask(with: r).resume() }
-    }
-    func headphoneMotionManagerDidConnect(_ m: CMHeadphoneMotionManager) { postStatus(true) }
-    func headphoneMotionManagerDidDisconnect(_ m: CMHeadphoneMotionManager) { postStatus(false) }
 
-    func start() {
-        mgr.delegate = self
-        guard mgr.isDeviceMotionAvailable else { onStatus?("AirPods motion not available on this Mac"); return }
+    /// Name of the Mac's default audio output device (CoreAudio), nil if none.
+    func outputDeviceName() -> String? {
+        var dev = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal,
+                                              mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &dev) == noErr,
+              dev != kAudioObjectUnknown else { return nil }
+        var nameRef: Unmanaged<CFString>?
+        var nsize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var naddr = AudioObjectPropertyAddress(mSelector: kAudioObjectPropertyName,
+                                               mScope: kAudioObjectPropertyScopeGlobal,
+                                               mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(dev, &naddr, 0, nil, &nsize, &nameRef) == noErr, let ref = nameRef else { return nil }
+        return ref.takeRetainedValue() as String
+    }
+
+    /// Work out the state (contract: no_airpods / not_supported / not_in_ears / streaming) and send it.
+    func tick(hz: Int) {
+        let t = now()
+        let name = outputDeviceName()
+        let isAirPods = name?.localizedCaseInsensitiveContains("AirPods") ?? false
+        if isAirPods && !wasAirPods { audioSince = t }
+        wasAirPods = isAirPods
+        let fresh = lastSampleAt > 0 && t - lastSampleAt <= 1.5
+        let active = mgr.isDeviceMotionActive
+        var state: String
+        if fresh { state = "streaming" }                              // samples in the last 1.5 s
+        else if !isAirPods { state = "no_airpods" }                   // output device is not AirPods, no motion
+        else if !mgr.isDeviceMotionAvailable { state = "not_supported" }   // AirPods but no motion sensor
+        else { state = "not_in_ears" }                                // AirPods output, motion paused or no samples
+        // Watchdog: AirPods connected but silent for 3 s -> restart motion updates (at most every 5 s).
+        if isAirPods && !fresh && mgr.isDeviceMotionAvailable {
+            let silentFor = t - max(lastSampleAt, audioSince)
+            if silentFor > 3 && t - lastRestart > 5 {
+                lastRestart = t
+                print("watchdog: no samples for \(Int(silentFor)) s, restarting device-motion updates")
+                mgr.stopDeviceMotionUpdates()
+                startMotion()
+            }
+        }
+        if state != lastState { print("state: \(lastState) -> \(state) (\(name ?? "no output"))"); lastState = state }
+        postStatus(state, name: name, hz: state == "streaming" ? hz : 0, active: active || fresh)
+        let label = (name ?? "AirPods").replacingOccurrences(of: "’s ", with: " ")
+        switch state {
+        case "streaming": onStatus?("\(label) connected · \(hz) Hz")
+        case "not_in_ears": onStatus?("Put your AirPods in")
+        case "not_supported": onStatus?("These headphones have no motion sensor")
+        default: onStatus?("Connect your AirPods to this Mac")
+        }
+    }
+    func postStatus(_ state: String, name: String?, hz: Int, active: Bool) {
+        let body: [String: Any] = ["device": "airpods-pro-2", "app": "cardiaux-mac", "state": state,
+                                   "device_name": name ?? NSNull(), "rate_hz": hz, "motion_active": active]
+        if let r = request("/ingest/status", body) { session.dataTask(with: r).resume() }
+    }
+    // Connect / disconnect callbacks: report at once, not at the next second.
+    func headphoneMotionManagerDidConnect(_ m: CMHeadphoneMotionManager) { tick(hz: lastHz) }
+    func headphoneMotionManagerDidDisconnect(_ m: CMHeadphoneMotionManager) { lastSampleAt = 0; tick(hz: 0) }
+
+    func startMotion() {
         mgr.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
             guard let self = self, let m = m else { return }
-            if !self.connected { self.postStatus(true) }
+            self.lastSampleAt = self.now()
             self.received += 1
             let a = m.userAcceleration, r = m.rotationRate, q = m.attitude.quaternion
             self.samples.append(["t": self.bootTime + m.timestamp, "ax": a.x, "ay": a.y, "az": a.z,
                                  "rx": r.x, "ry": r.y, "rz": r.z, "qx": q.x, "qy": q.y, "qz": q.z, "qw": q.w])
             if self.samples.count > 500 { self.samples.removeFirst(self.samples.count - 500) }
         }
+    }
+
+    func start() {
+        mgr.delegate = self
+        if mgr.isDeviceMotionAvailable { startMotion() }
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.flush() }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.lastHz = self.received - self.lastCount; self.lastCount = self.received
-            let s = self.lastHz > 0 ? "AirPods \(self.lastHz) Hz" : "Waiting for AirPods"
-            print("\(s) sent=\(self.sent) failed=\(self.failed)")
-            self.onStatus?(s)
+            print("AirPods \(self.lastHz) Hz sent=\(self.sent) failed=\(self.failed)")
+            self.tick(hz: self.lastHz)
         }
     }
     func flush() {

@@ -89,3 +89,6 @@ body.simple .ecg-bpm:not(.fused), body.simple .beats, body.simple .ecg-status, b
 
 .state-still{color:var(--txt)}.state-moving{color:var(--bad)}
 #ecg,#cmpChart,#chart{background:#fff}
+
+.badge.warn i{background:var(--warn)}
+.badge.off i{background:var(--bad)}

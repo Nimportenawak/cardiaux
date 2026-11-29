@@ -50,7 +50,10 @@
     $('apBpm').textContent = fresh ? String(shown.bpm) : '--';
     var card = cv.closest('.ecg-card');
     var status, note = '';
-    if (!air || !air.connected || air.state === 'no_data') {
+    var dm = air && air.detect && air.detect.state !== 'streaming' ? air.detect : null;
+    if (dm) {
+      status = dm.message || 'Waiting for AirPods';
+    } else if (!air || !air.connected || air.state === 'no_data') {
       status = 'Waiting for AirPods';
     } else if (air.state === 'moving' || (hr && hr.status === 'hold_still')) {
       status = 'Moving. Hold still to see your heartbeat';
