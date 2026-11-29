@@ -130,7 +130,7 @@ def ideas(now: datetime | None = None) -> list[dict]:
     out = []
     if a.get("should_speak"):
         out.append({"title": "Why is my heart rate up?", "prompt": "Why is my resting heart rate above my usual range?"})
-    out.append({"title": "Take the 15-second check-up", "prompt": "I'd like to do the 15-second check-up."})
+    out.append({"title": "Take the AirPods check-up", "prompt": "I'd like to do the 15-second check-up."})
     if hour >= 18 or hour < 5:
         out.append({"title": "Wind-down plan for tonight", "prompt": "Can you give me a wind-down plan for tonight?"})
     else:

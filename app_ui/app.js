@@ -4,7 +4,7 @@
   var SRC = { airpods: "AirPods", garmin: "Garmin" };
   var history = [];      // {role, content}
   var busy = false;      // one request at a time
-  var live = { bpm: null, source: null };
+  var live = { bpm: null, source: null, airpods: false };
   var liveTimer = null;
   var curTurn = null;    // {root, body, chip, typing}
   var lastUser = null;
@@ -68,6 +68,8 @@
       var d;
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       var f = d && d.fused ? d.fused : {};
+      var ap = d && d.airpods ? d.airpods : {};
+      live.airpods = !!ap.connected && ap.state !== "no_data";
       live.bpm = typeof f.bpm === "number" ? Math.round(f.bpm) : null;
       live.source = f.source === "airpods" || f.source === "garmin" ? f.source : null;
       if (live.bpm != null) {
@@ -78,7 +80,7 @@
       listeners.forEach(function (fn) { fn(); });
     });
     es.onerror = function () {
-      live.bpm = null; live.source = null;
+      live.bpm = null; live.source = null; live.airpods = false;
       setStatus("Reconnecting…", false);
     };
   }
@@ -385,7 +387,7 @@
     var why = null;
     if (c.why_now) { why = el("div", "why", c.why_now); why.hidden = true; }
     var acts = el("div", "acts");
-    if (withActions) acts.appendChild(btn("btn", "Start 15-second check-up", startCheckup));
+    if (withActions) acts.appendChild(btn("btn", "Start AirPods check-up", startCheckup));
     if (why) acts.appendChild(btn("link", "Why now?", function () { why.hidden = !why.hidden; }));
     if (acts.childNodes.length) card.appendChild(acts);
     if (why) card.appendChild(why);
@@ -650,7 +652,7 @@
     if (!checkin) return;
     if (!actionsRow) {
       actionsRow = el("div", "actions-row");
-      var defs = [["AirPods check-up (15 s)", "checkup"], ["Answer Cardiaux's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
+      var defs = [["AirPods check-up", "checkup"], ["Answer Cardiaux's questions", "doctor_questions"], ["Exercise plan", "exercise_plan"], ["Meal plan", "meal_plan"]];
       if (checkin.colour === "red" || checkin.should_book) defs.unshift(["Book a doctor", "book"]);
       defs.forEach(function (d) {
         actionsRow.appendChild(btn("ghost act-btn" + (d[1] === "book" ? " primary" : ""), d[0], function () {
@@ -1007,14 +1009,24 @@
     var T = 15;
     $("sheet").hidden = true;
     closeMenu();
-    cu = { left: T, readings: [], sources: [], timer: null };
+    cu = { left: T, readings: [], sources: [], timer: null, started: false };
     $("app").scrollTop = 0;
     $("checkup").hidden = false;
-    $("ring-fg").style.strokeDashoffset = "0";
-    $("secs").textContent = T;
+    $("ring-fg").style.strokeDashoffset = "565.5";
+    $("secs").textContent = "\u2013";
+    var eye = document.querySelector("#checkup .eyebrow");
+    function waitingText() { eye.textContent = "Waiting for your AirPods\u2026"; }
+    waitingText();
     cuRender();
     listeners.push(cuRender);
+    // The countdown starts only once the AirPods are detected, and pauses if they drop out.
     cu.timer = setInterval(function () {
+      if (!live.airpods) {
+        if (cu.started) eye.textContent = "AirPods lost, paused"; else waitingText();
+        return;
+      }
+      if (!cu.started) { cu.started = true; $("ring-fg").style.strokeDashoffset = "0"; $("secs").textContent = T; }
+      eye.textContent = "AirPods check-up";
       if (live.bpm != null) { cu.readings.push(live.bpm); cu.sources.push(live.source); }
       cu.left -= 1;
       $("secs").textContent = Math.max(cu.left, 0);
@@ -1038,8 +1050,8 @@
     var gar = r.sources.filter(function (s) { return s === "garmin"; }).length;
     var src = gar * 2 > r.sources.length ? "garmin" : "airpods";
     var result = { bpm: median(r.readings), source: src, seconds: T, samples: r.readings.length };
-    history.push({ role: "user", content: "I just did my 15-second check-up." });
-    addUser("I just did my 15-second check-up. (" + result.bpm + " bpm, " + SRC[src] + ")");
+    history.push({ role: "user", content: "I just did my AirPods check-up." });
+    addUser("I just did my AirPods check-up. (" + result.bpm + " bpm, " + SRC[src] + ")");
     sendToAgent(result);
   }
   $("cu-cancel").addEventListener("click", function () { endCheckupUI(); cu = null; });
