@@ -22,6 +22,23 @@
     $('badge').className = 'badge ' + cls;
     $('badgeText').textContent = text;
   }
+  var MSG = { no_app: 'Open the Cardiaux app on your Mac', no_airpods: 'Connect your AirPods to this Mac', not_supported: 'These headphones have no motion sensor', not_in_ears: 'Put your AirPods in', streaming: 'AirPods connected' };
+  var CLS = { streaming: 'live', not_in_ears: 'warn', not_supported: 'warn', no_airpods: 'off', no_app: 'off' };
+  var shown = null, pend = null, pendAt = 0;   // debounce: 700 ms, streaming at once
+  function showDetect(a) {
+    var d = a.detect, st, msg;
+    if (d && MSG[d.state]) { st = d.state; msg = d.message || MSG[st]; }
+    else { st = (a.connected && a.state !== 'no_data') ? 'streaming' : 'no_airpods'; msg = MSG[st]; }
+    var now = Date.now();
+    if (st === 'streaming' || !shown) { shown = { state: st, text: msg }; pend = null; }
+    else if (st === shown.state) { shown.text = msg; pend = null; }
+    else {
+      if (!pend || pend !== st) { pend = st; pendAt = now; }
+      if (now - pendAt >= 700) { shown = { state: st, text: msg }; pend = null; }
+    }
+    window.__detectState = shown.state;
+    return { cls: CLS[shown.state], text: shown.text };
+  }
   function num(v, d) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(d) : '-'; }
   function mmss(s) {
     if (typeof s !== 'number' || !isFinite(s)) return '--:--';
@@ -52,9 +69,8 @@
     try { d = JSON.parse(ev.data); } catch (e) { return; }
     window.dispatchEvent(new CustomEvent('live-data', { detail: d }));
     var a = d.airpods || {};
-    if (a.connected && a.state !== 'no_data') setBadge('live', 'Live');
-    else if (a.connected || typeof a.last_sample_age_s === 'number') setBadge('nodata', 'No data');
-    else setBadge('off', 'Disconnected');
+    var dt = showDetect(a);
+    setBadge(dt.cls, dt.text);
 
     $('pitch').textContent = num(a.pitch_deg, 1) + '\u00b0';
     $('roll').textContent = num(a.roll_deg, 1) + '\u00b0';
@@ -140,7 +156,7 @@
     es = new EventSource('stream');
     es.addEventListener('live', function (ev) { retry = 1000; onLive(ev); });
     es.onerror = function () {
-      setBadge('off', 'Disconnected');
+      setBadge('off', MSG.no_app);
       if (es) { es.close(); es = null; }
       setTimeout(connect, retry);
       retry = Math.min(retry * 2, 8000);

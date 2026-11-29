@@ -4,7 +4,24 @@
   var SRC = { airpods: "AirPods", garmin: "Garmin" };
   var history = [];      // {role, content}
   var busy = false;      // one request at a time
-  var live = { bpm: null, source: null, airpods: false };
+  var live = { bpm: null, source: null, airpods: false, detect: "no_app", message: "Open the Cardiaux app on your Mac" };
+  var MSG = { no_app: "Open the Cardiaux app on your Mac", no_airpods: "Connect your AirPods to this Mac", not_supported: "These headphones have no motion sensor", not_in_ears: "Put your AirPods in", streaming: "AirPods connected" };
+  var dbPending = null, dbSince = 0;   // debounce: a non-streaming state must hold 700 ms
+  function rawDetect(ap) {
+    var dt = ap && ap.detect;
+    if (dt && MSG[dt.state]) return { state: dt.state, message: dt.message || MSG[dt.state] };
+    var ok = !!(ap && ap.connected) && ap.state !== "no_data";   // old server without detect
+    var st = ok ? "streaming" : "no_airpods";
+    return { state: st, message: MSG[st] };
+  }
+  function debounce(raw) {
+    if (raw.state === "streaming") { dbPending = null; return raw; }
+    if (raw.state === live.detect) { dbPending = null; live.message = raw.message; return raw; }
+    var now = Date.now();
+    if (!dbPending || dbPending.state !== raw.state) { dbPending = raw; dbSince = now; }
+    if (now - dbSince >= 700) { dbPending = null; return raw; }
+    return { state: live.detect, message: live.message };
+  }
   var liveTimer = null;
   var curTurn = null;    // {root, body, chip, typing}
   var lastUser = null;
@@ -69,18 +86,24 @@
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       var f = d && d.fused ? d.fused : {};
       var ap = d && d.airpods ? d.airpods : {};
-      live.airpods = !!ap.connected && ap.state !== "no_data";
+      var dt = debounce(rawDetect(ap));
+      live.detect = dt.state; live.message = dt.message;
+      live.airpods = dt.state === "streaming";
       live.bpm = typeof f.bpm === "number" ? Math.round(f.bpm) : null;
       live.source = f.source === "airpods" || f.source === "garmin" ? f.source : null;
-      if (live.bpm != null) {
-        setStatus(live.bpm + " bpm · " + (SRC[live.source] || "live"), true);
+      $("pill").setAttribute("data-detect", live.detect);
+      if (live.detect !== "streaming") {
+        setStatus(live.message, false);
+      } else if (live.bpm != null) {
+        setStatus(live.message + " \u00b7 " + live.bpm + " bpm", true);
       } else {
-        setStatus("Listening · hold still for a reading", false);
+        setStatus(live.message + " \u00b7 hold still for a reading", true);
       }
       listeners.forEach(function (fn) { fn(); });
     });
     es.onerror = function () {
-      live.bpm = null; live.source = null; live.airpods = false;
+      live.bpm = null; live.source = null; live.airpods = false; live.detect = "no_app"; live.message = MSG.no_app; dbPending = null;
+      $("pill").setAttribute("data-detect", "none");
       setStatus("Reconnecting…", false);
     };
   }
@@ -998,8 +1021,9 @@
     return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
   }
   function cuRender() {
+    $("cu-icon").hidden = live.detect === "streaming";
     $("cu-bpm").textContent = live.bpm != null ? live.bpm : "--";
-    $("cu-src").textContent = live.source ? "Reading from " + SRC[live.source] : "Waiting for a signal…";
+    $("cu-src").textContent = live.detect !== "streaming" ? live.message : live.source ? "Reading from " + SRC[live.source] : "Waiting for a signal…";
     $("cu-hint").textContent = live.source === "garmin"
       ? "Hold still: your movement can skew the Garmin reading."
       : "Sit still, breathe normally.";
@@ -1015,14 +1039,14 @@
     $("ring-fg").style.strokeDashoffset = "565.5";
     $("secs").textContent = "\u2013";
     var eye = document.querySelector("#checkup .eyebrow");
-    function waitingText() { eye.textContent = "Waiting for your AirPods\u2026"; }
+    function waitingText() { eye.textContent = live.message; }
     waitingText();
     cuRender();
     listeners.push(cuRender);
     // The countdown starts only once the AirPods are detected, and pauses if they drop out.
     cu.timer = setInterval(function () {
       if (!live.airpods) {
-        if (cu.started) eye.textContent = "AirPods lost, paused"; else waitingText();
+        if (cu.started) eye.textContent = "Paused: " + live.message; else waitingText();
         return;
       }
       if (!cu.started) { cu.started = true; $("ring-fg").style.strokeDashoffset = "0"; $("secs").textContent = T; }

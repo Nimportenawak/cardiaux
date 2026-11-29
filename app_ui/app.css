@@ -505,3 +505,12 @@ body, .app, .app[data-status] { background: #fff !important; --tint: #fff !impor
 
 .onb-input + .onb-input { margin-top: -12px; }
 .onb-skip { display: block; width: 100%; margin-top: 10px; background: none; border: 0; color: #8A8F9A; font-size: 15px; padding: 10px; cursor: pointer; }
+
+/* detection state dot in the pill */
+.pill[data-detect] svg { display: none; }
+.pill[data-detect]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c0392b; flex: none; }
+.pill[data-detect="streaming"]::before { background: #22B358; }
+.pill[data-detect="not_in_ears"]::before, .pill[data-detect="not_supported"]::before { background: #E0A100; }
+.pill[data-detect="no_app"]::before, .pill[data-detect="no_airpods"]::before { background: #c0392b; }
+.pill[data-detect="none"]::before { background: #9aa0aa; }
+.cu-icon { display: block; margin: 0 auto 6px; opacity: .55; }
