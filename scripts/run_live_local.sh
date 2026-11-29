@@ -11,10 +11,20 @@ HR_ARGS=()   # Garmin goes through scripts/garmin_bridge.py (Swift scanner unrel
 "$PY/uvicorn" backend.main:app --port 8000 &
 API=$!
 sleep 3
-open -n --stdout /tmp/earbridge.log --stderr /tmp/earbridge.log earbridge/build/EarBridge.app \
-  --args --stream --url http://127.0.0.1:8000 --token "$INGEST_TOKEN" "${HR_ARGS[@]}"
-sleep 1
-BRIDGE=$(pgrep -nf EarBridge.app/Contents/MacOS/EarBridge)
+BRIDGE=""
+if [ -n "$NATIVE_APP" ]; then
+  # The native Cardiaux.app shows the interface and streams the AirPods itself.
+  [ -d earbridge/build/Cardiaux.app ] || earbridge/build_app.sh
+  open -n --stdout /tmp/cardiaux_app.log --stderr /tmp/cardiaux_app.log earbridge/build/Cardiaux.app \
+    --args --url http://127.0.0.1:8000 --token "$INGEST_TOKEN"
+  sleep 1
+  BRIDGE=$(pgrep -nf Cardiaux.app/Contents/MacOS/Cardiaux)
+else
+  open -n --stdout /tmp/earbridge.log --stderr /tmp/earbridge.log earbridge/build/EarBridge.app \
+    --args --stream --url http://127.0.0.1:8000 --token "$INGEST_TOKEN" "${HR_ARGS[@]}"
+  sleep 1
+  BRIDGE=$(pgrep -nf EarBridge.app/Contents/MacOS/EarBridge)
+fi
 GARMIN=""
 if [ -n "$HR_DEVICE_ID" ]; then
   "$PY/python" -u scripts/garmin_bridge.py --id "$HR_DEVICE_ID" > /tmp/garmin.log 2>&1 &
